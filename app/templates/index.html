@@ -7,7 +7,7 @@
 {% if immobilien %}
 <div id="immobilien">{% for i in immobilien %}
 <article id="immobilie-karte-{{ i.id }}" class="immobilie-karte{% if i.archiviert_am %} archiviert{% endif %}">
-<h2>{{ icon('home') }}<a href="{{ url_for('main.immobilie_detail', id=i.id) }}">{{ i.bezeichnung }}</a>{% if i.archiviert_am %} <span class="archiv-marke">Archiviert</span>{% endif %}</h2>
+<h2>{% if icons[i.id] %}<img class="kachel-icon" data-kachel-icon="bild" src="{{ url_for('main.immobilie_icon', id=i.id, v=icons[i.id]) }}" alt="{{ i.bezeichnung }}" width="48" height="48">{% else %}<span class="kachel-icon-standard" data-kachel-icon="standard">{{ icon('home') }}</span>{% endif %}<a href="{{ url_for('main.immobilie_detail', id=i.id) }}">{{ i.bezeichnung }}</a>{% if i.archiviert_am %} <span class="archiv-marke">Archiviert</span>{% endif %}</h2>
 <p class="adresse">{{ icon('map-pin') }}<span>{{ i.strasse }}, {{ i.plz }} {{ i.ort }}</span></p>
 <p class="art">{{ icon('file-text') }}<span>Art: {{ 'WEG' if i.ist_weg else 'Mietobjekt' }}</span></p>
 <p class="einheiten">{{ icon('layers') }}<span>Einheiten: {{ i.einheiten }}</span></p>

@@ -6,6 +6,7 @@
 !app/static/icons/
 !app/static/img/
 !app/static/marke/
+!app/VERSION
 !app/__init__.py
 !app/abrechnung.py
 !app/auth.py
@@ -15,6 +16,7 @@
 !app/docker-entrypoint.sh
 !app/formatting.py
 !app/icons.py
+!app/immobilien_icons.py
 !app/kosten.py
 !app/mietkonto.py
 !app/pdf.py

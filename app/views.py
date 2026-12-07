@@ -6,7 +6,7 @@ from datetime import datetime, date
 from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, send_file,
                    url_for)
 
-from . import abrechnung, auth, belege_anhang, dateien, mietkonto, pdf, rechtspruefung, umlage_beschreibung, vermieter as vermieter_daten
+from . import abrechnung, auth, belege_anhang, dateien, immobilien_icons, mietkonto, pdf, rechtspruefung, umlage_beschreibung, vermieter as vermieter_daten
 from . import zaehler as zaehlerkatalog
 from .db import get_db
 from .kosten import KOSTENARTEN, KOSTENART_NAMEN, UMLAGEFAEHIG
@@ -47,7 +47,8 @@ def index():
         'AND w.archiviert_am IS NULL AND NOT EXISTS (SELECT 1 FROM mietvertrag v WHERE v.wohneinheit_id = w.id AND '
         + AKTUELL + ')) AS leerstand FROM immobilie i '
         + ('' if archiv else 'WHERE i.archiviert_am IS NULL ') + 'ORDER BY i.bezeichnung', {'heute': heute()}).fetchall()
-    return render_template('index.html', immobilien=rows, archiv=archiv)
+    icons = {r['id']: immobilien_icons.version(current_app.config['ICON_DATEIEN'], r['id']) for r in rows}
+    return render_template('index.html', immobilien=rows, archiv=archiv, icons=icons)
 
 
 @bp.get('/immobilien')
@@ -84,6 +85,9 @@ def immobilie_neu():
     if request.method == 'POST':
         form = request.form
         werte, fehler = pruefe_immobilie(form)
+        icon_inhalt, icon_ext, icon_fehler = immobilien_icons.pruefe(request.files.get('icon_datei'))
+        if icon_fehler:
+            fehler.append(icon_fehler)
         if not fehler:
             db = get_db()
             with db:
@@ -91,6 +95,8 @@ def immobilie_neu():
                     'INSERT INTO immobilie(bezeichnung, strasse, plz, ort, ist_weg, gesamt_mea) VALUES (?,?,?,?,?,?)',
                     (werte['bezeichnung'], werte['strasse'], werte['plz'], werte['ort'], werte['ist_weg'],
                      werte['gesamt_mea']))
+            if icon_inhalt:
+                immobilien_icons.speichern(current_app.config['ICON_DATEIEN'], cur.lastrowid, icon_inhalt, icon_ext)
             return redirect(url_for('main.immobilie_detail', id=cur.lastrowid))
     return render_template('immobilie_form.html', form=form, fehler=fehler, bearbeiten=False), \
         400 if fehler else 200
@@ -105,6 +111,9 @@ def immobilie_bearbeiten(id):
     if request.method == 'POST':
         form = request.form
         werte, fehler = pruefe_immobilie(form)
+        icon_inhalt, icon_ext, icon_fehler = immobilien_icons.pruefe(request.files.get('icon_datei'))
+        if icon_fehler:
+            fehler.append(icon_fehler)
         if not fehler:
             db = get_db()
             with db:
@@ -113,9 +122,25 @@ def immobilie_bearbeiten(id):
                     'gesamt_mea = ? WHERE id = ?',
                     (werte['bezeichnung'], werte['strasse'], werte['plz'], werte['ort'], werte['ist_weg'],
                      werte['gesamt_mea'], id))
+            if icon_inhalt:
+                immobilien_icons.speichern(current_app.config['ICON_DATEIEN'], id, icon_inhalt, icon_ext)
+            elif form.get('icon_entfernen'):
+                immobilien_icons.entfernen(current_app.config['ICON_DATEIEN'], id)
             return redirect(url_for('main.immobilie_detail', id=id))
-    return render_template('immobilie_form.html', form=form, fehler=fehler, bearbeiten=True,
-                           immobilie=immobilie), 400 if fehler else 200
+    return render_template('immobilie_form.html', form=form, fehler=fehler, bearbeiten=True, immobilie=immobilie,
+                           icon_version=immobilien_icons.version(current_app.config['ICON_DATEIEN'], id)), \
+        400 if fehler else 200
+
+
+@bp.get('/immobilien/<int:id>/icon')
+def immobilie_icon(id):
+    treffer = immobilien_icons.finde(current_app.config['ICON_DATEIEN'], id)
+    if treffer is None:
+        abort(404)
+    antwort = send_file(treffer[0], mimetype=treffer[1], as_attachment=False, conditional=False)
+    antwort.headers['X-Content-Type-Options'] = 'nosniff'
+    antwort.headers['Cache-Control'] = 'private, max-age=86400'
+    return antwort
 
 
 @bp.get('/immobilien/<int:id>')

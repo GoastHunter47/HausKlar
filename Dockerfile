@@ -4,6 +4,7 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 RUN groupadd -g 10001 app && useradd -u 10001 -g 10001 -M -s /usr/sbin/nologin app
+COPY ["app/VERSION", "app/VERSION"]
 COPY ["app/__init__.py", "app/__init__.py"]
 COPY ["app/abrechnung.py", "app/abrechnung.py"]
 COPY ["app/auth.py", "app/auth.py"]
@@ -13,6 +14,7 @@ COPY ["app/db.py", "app/db.py"]
 COPY ["app/docker-entrypoint.sh", "app/docker-entrypoint.sh"]
 COPY ["app/formatting.py", "app/formatting.py"]
 COPY ["app/icons.py", "app/icons.py"]
+COPY ["app/immobilien_icons.py", "app/immobilien_icons.py"]
 COPY ["app/kosten.py", "app/kosten.py"]
 COPY ["app/mietkonto.py", "app/mietkonto.py"]
 COPY ["app/pdf.py", "app/pdf.py"]

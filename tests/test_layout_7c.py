@@ -65,8 +65,8 @@ def test_button_zustaende_9a():
                 'button:hover', 'button:focus-visible', 'button:active'):
         regeln = _regeln(sel)
         assert any(re.search(r'color:var\(--farbe-button-schrift\)', r.group(2)) for r in regeln), sel
-    assert '--farbe-button-schrift:#fff' in CSS
-    assert any('background:var(--farbe-primaer-dunkel)' in r.group(2) for r in _regeln('a.button:hover'))
+    assert '--farbe-button-schrift:#0f172a' in CSS
+    assert any('var(--verlauf-start-hover),var(--verlauf-ende-hover)' in r.group(2) for r in _regeln('a.button:hover'))
     assert any('outline:' in r.group(2) for r in _regeln('a.button:focus-visible'))
     # allgemeine Link-Hover-Regel (0,1,1) wird von a.button:hover (0,2,1) uebertrumpft
     assert _regeln('a:hover') and _regeln('a.button:hover')
@@ -77,6 +77,6 @@ def test_button_kontrast_9a():
         c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
         c = [x / 12.92 if x <= .03928 else ((x + .055) / 1.055) ** 2.4 for x in c]
         return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]
-    for var in ('--gruen', '--farbe-primaer-dunkel'):
+    for var in ('--verlauf-start', '--verlauf-ende', '--verlauf-start-hover', '--verlauf-ende-hover'):
         bg = re.search(var + r':(#[0-9a-f]{6})', CSS).group(1)
-        assert 1.05 / (lum(bg) + .05) >= 4.5
+        assert (lum(bg) + .05) / (lum('#0f172a') + .05) >= 4.5

@@ -99,7 +99,9 @@ def kontrast(a, b):
 PAARE = [('text', 'flaeche'), ('text', 'weiss'), ('text', 'gruen-hell'), ('text', 'akzent-hell'), ('text-leise', 'flaeche'),
          ('text-leise', 'weiss'), ('text-leise', 'archiv-hell'), ('link', 'flaeche'), ('link', 'weiss'),
          ('link-hover', 'weiss'), ('ueberschrift', 'flaeche'), ('ueberschrift', 'weiss'), ('ueberschrift', 'gruen-hell'),
-         ('auf-gruen', 'kopf-bg'), ('farbe-button-schrift', 'gruen'), ('farbe-button-schrift', 'farbe-primaer-dunkel'),
+         ('auf-gruen', 'kopf-bg'), ('farbe-button-schrift', 'verlauf-start'), ('farbe-button-schrift', 'verlauf-ende'),
+         ('farbe-button-schrift', 'verlauf-start-hover'), ('farbe-button-schrift', 'verlauf-ende-hover'),
+         ('farbe-sekundaer', 'weiss'),
          ('fehler-text', 'fehler-hell'), ('gelb-text', 'gelb-hell'), ('info-text', 'info-hell'), ('akzent', 'weiss')]
 
 

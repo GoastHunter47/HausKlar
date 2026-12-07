@@ -10,6 +10,13 @@ from .dateien import MAX_ANFRAGE_BYTES
 from .schluessel import schluessel_aus_datei
 
 
+def lese_version():
+    try:
+        return (Path(__file__).parent / 'VERSION').read_text(encoding='utf-8').strip() or 'unbekannt'
+    except OSError:
+        return 'unbekannt'
+
+
 def create_app(config=None):
     app = Flask(__name__)
     app.config.update(SECRET_KEY=os.environ.get('APP_SECRET_KEY'), DATABASE=os.environ.get('APP_DATABASE', '/data/app.db'),
@@ -18,6 +25,7 @@ def create_app(config=None):
     if config:
         app.config.update(config)
     database = Path(app.config['DATABASE'])
+    app.config.setdefault('ICON_DATEIEN', os.environ.get('APP_ICON_DATEIEN') or str(database.parent / 'immobilien-icons'))
     if not app.config['SECRET_KEY']:
         datei = os.environ.get('APP_SECRET_KEY_DATEI') or database.parent / 'secret_key'
         app.config['SECRET_KEY'] = schluessel_aus_datei(datei)
@@ -31,6 +39,8 @@ def create_app(config=None):
         zahl=formatting.format_number, datum=formatting.format_date, groesse=formatting.format_size,
         stand=zaehler.format_stand)
     app.jinja_env.globals['icon'] = icon
+    app.config['VERSION'] = lese_version()
+    app.jinja_env.globals['app_version'] = app.config['VERSION']
     from .views import bp
     from .auth import bp as auth_bp
     app.register_blueprint(auth_bp)

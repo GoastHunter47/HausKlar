@@ -3,7 +3,8 @@
 :root{--gruen-dunkel:#065f46;--gruen:#047857;--gruen-hell:#e6f6f1;--text:#1e293b;--flaeche:#f8fafc;--weiss:#fff;
 --rand-stark:#64748b;--rand:#cbd5e1;--rand-hell:#e2e8f0;--akzent:#b4532a;--akzent-hell:#fbeee6;--fehler:#c0392b;--fehler-hell:#fdecea;
 --fehler-text:#7a1f14;--text-leise:#64748b;--archiv-hell:#f7f9fb;--radius:10px;--schatten:0 1px 3px rgba(15,23,42,.12),0 2px 8px rgba(15,23,42,.08);
---schatten-hoch:0 6px 18px rgba(15,23,42,.22);--fokus:#0e7490;--farbe-primaer:var(--gruen);--farbe-primaer-dunkel:#065f46;--farbe-button-schrift:#fff;
+--schatten-hoch:0 6px 18px rgba(15,23,42,.22);--fokus:#0e7490;--farbe-primaer:var(--gruen);--farbe-primaer-dunkel:#065f46;--farbe-button-schrift:#0f172a;--verlauf-start:#10b981;--verlauf-ende:#06b6d4;--verlauf-start-hover:#059669;--verlauf-ende-hover:#0891b2;
+--farbe-sekundaer:#0e7490;--sekundaer-hover-bg:rgba(6,182,212,.14);
 --kopf-bg:#0f172a;--kopf-linie:#1e293b;--auf-gruen:#fff;--ueberschrift:#0f172a;--link:#0e7490;--link-hover:#155e75;--flaeche-rgb:248,250,252;--auth-ende:#e2e8f0;--motiv-deckkraft:.18;
 --gelb:#b7791f;--gelb-hell:#fff4d6;--gelb-text:#6b4a0b;--info:#2b6cb0;--info-hell:#e6f0fa;--info-text:#1e4a7a}
 *{box-sizing:border-box}
@@ -19,7 +20,7 @@ nav{display:flex;gap:1rem}
 nav a{color:var(--auf-gruen);padding:.25rem 0}
 main{max-width:60rem;margin:0 auto;padding:1rem}
 a{color:var(--link)}
-.button,button{display:inline-block;background:var(--gruen);color:var(--auf-gruen);border:0;border-radius:var(--radius);padding:.6rem 1rem;font:inherit;text-decoration:none;cursor:pointer}
+.button,button{display:inline-block;background:linear-gradient(90deg,var(--verlauf-start),var(--verlauf-ende));color:var(--farbe-button-schrift);border:0;border-radius:var(--radius);padding:.6rem 1rem;font:inherit;text-decoration:none;cursor:pointer}
 form{max-width:32rem}
 label{display:block;margin-top:.8rem;font-weight:600}
 label.check{display:flex;gap:.5rem;align-items:center}
@@ -89,7 +90,7 @@ nav a,.konto a,.button,button{display:inline-flex;gap:.4rem;align-items:center;t
 nav a,.konto a{border-radius:6px;padding:.3rem .6rem;text-decoration:none}
 nav a:hover,.konto a:hover{background:rgba(255,255,255,.18)}
 .button,button{border-radius:var(--radius);justify-content:center;font-weight:600}
-.button:hover,button:hover{background:var(--gruen-dunkel);box-shadow:var(--schatten)}
+.button:hover,button:hover{background:linear-gradient(90deg,var(--verlauf-start-hover),var(--verlauf-ende-hover));box-shadow:var(--schatten)}
 form.inline button{background:rgba(255,255,255,.16)}
 form.inline button:hover{background:rgba(255,255,255,.3)}
 a:hover{color:var(--link-hover)}
@@ -113,6 +114,10 @@ h1,h2{color:var(--ueberschrift)}
 .immobilie-karte{position:relative;background:var(--weiss);border-radius:var(--radius);box-shadow:var(--schatten);padding:1rem 1.1rem;border-top:4px solid var(--gruen);transition:transform .15s,box-shadow .15s}
 .immobilie-karte:hover,.immobilie-karte:focus-within{transform:translateY(-3px);box-shadow:var(--schatten-hoch)}
 .immobilie-karte h2{display:flex;gap:.5rem;align-items:center;margin:0 0 .5rem;font-size:1.1rem}
+.immobilie-karte .kachel-icon{width:48px;height:48px;flex:none;object-fit:cover;border-radius:8px}
+.kachel-icon-standard{display:inline-flex}
+.icon-vorschau{display:flex;gap:.75rem;align-items:center}
+.icon-vorschau img{width:48px;height:48px;object-fit:cover;border-radius:8px}
 .immobilie-karte h2 a{white-space:normal;text-decoration:none}
 .immobilie-karte h2 a::after{content:"";position:absolute;inset:0;border-radius:var(--radius)}
 .immobilie-karte h2 a:focus-visible{outline:none}
@@ -179,9 +184,10 @@ input[type=submit],input[type=submit]:hover,input[type=submit]:focus-visible,inp
 input[type=button],input[type=button]:hover,input[type=button]:focus-visible,input[type=button]:active{color:var(--farbe-button-schrift);text-decoration:none}
 a.button:hover,a.button:focus-visible,a.button:active,button:hover,button:focus-visible,button:active,
 input[type=submit]:hover,input[type=submit]:focus-visible,input[type=submit]:active,
-input[type=button]:hover,input[type=button]:focus-visible,input[type=button]:active{background:var(--farbe-primaer-dunkel)}
+input[type=button]:hover,input[type=button]:focus-visible,input[type=button]:active{background:linear-gradient(90deg,var(--verlauf-start-hover),var(--verlauf-ende-hover))}
 a.button:focus-visible,button:focus-visible,input[type=submit]:focus-visible,input[type=button]:focus-visible{outline:3px solid var(--fokus);outline-offset:2px}
 form.inline button:hover,form.inline button:focus-visible,form.inline button:active{background:rgba(255,255,255,.3)}
+header button,header button:hover,header button:focus,header button:focus-visible,header button:active{color:var(--auf-gruen)}
 
 /* Umlageschlüssel 9b-v5: volle Inhaltsbreite, vier Spalten, Beschreibungen */
 textarea{max-width:100%}
@@ -240,7 +246,7 @@ html[data-modus=dunkel]{color-scheme:dark;
 --ueberschrift:#a7f3d0;--link:#67e8f9;--link-hover:#a5f3fc;--akzent:#f0a37c;--akzent-hell:#3a2a20;--fehler:#f08a7c;--fehler-hell:#3b2220;
 --fehler-text:#ffd0c8;--text-leise:#a3b1c4;--archiv-hell:#17233a;--kopf-bg:#080e1c;--motiv-deckkraft:.07;--flaeche-rgb:11,18,32;--auth-ende:#0f172a;
 --schatten:0 1px 3px rgba(0,0,0,.5),0 2px 8px rgba(0,0,0,.35);--schatten-hoch:0 6px 18px rgba(0,0,0,.6);
---gelb:#e0b04f;--gelb-hell:#3a3015;--gelb-text:#f3dc9a;--info:#6ea8e0;--info-hell:#16293d;--info-text:#b9d6f3}
+--gelb:#e0b04f;--gelb-hell:#3a3015;--gelb-text:#f3dc9a;--info:#6ea8e0;--info-hell:#16293d;--info-text:#b9d6f3;--farbe-sekundaer:#67e8f9;--sekundaer-hover-bg:rgba(6,182,212,.22)}
 html[data-modus=dunkel] select{background:var(--weiss);color:var(--text)}
 html[data-modus=dunkel] main img,html[data-modus=dunkel] img.beleg-bild{filter:brightness(.85)}
 @media print{
@@ -272,3 +278,9 @@ details.jahr .table-wrap{padding:0 .4rem .4rem}
  #offene-posten td.betrag{white-space:nowrap}
  #offene-posten td.aktionen-spalte a{display:block;margin:.2rem 0;width:max-content}
 }
+
+/* HausKlar 14a: sekundäre Schaltflächen (Petrol) und Versionsfußzeile */
+#aktionsleiste a,#aktionsleiste a:visited{color:var(--farbe-sekundaer);border-color:var(--farbe-sekundaer)}
+#aktionsleiste a:hover,#aktionsleiste a:focus-visible,#aktionsleiste a:active{background:var(--sekundaer-hover-bg);color:var(--farbe-sekundaer)}
+#aktionsleiste a .icon{color:var(--farbe-sekundaer)}
+#fusszeile{text-align:center;font-size:.8rem;color:var(--text-leise);padding:.75rem 1rem 1rem;background:var(--flaeche)}

@@ -17,4 +17,5 @@
 <form class="inline" method="post" action="{{ url_for('auth.abmelden') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <button id="abmelden" type="submit">{{ icon('log-out') }}Abmelden</button></form>{{ modus_schalter }}</div>{% else %}<div class="konto">{{ modus_schalter }}</div>{% endif %}</header>
 <main>{% if auth_seite %}<div id="auth-seite"><div class="auth-karte"><img id="anmelde-logo" src="{{ url_for('static', filename='marke/hausklar-logo-hell.svg') }}" alt="HausKlar" width="1200" height="360">{% endif %}{% for kategorie, text in get_flashed_messages(with_categories=true) %}<p {% if kategorie == 'bestaetigung' %}id="bestaetigung-meldung" {% endif %}class="{{ 'fehler' if kategorie == 'fehler' else 'hinweis' }}" role="status">{{ text }}</p>{% endfor %}{% block content %}{% endblock %}{% if auth_seite %}</div></div>{% endif %}</main>
+<footer id="fusszeile"><span id="fusszeile-version">HausKlar {{ app_version }}</span></footer>
 </body></html>
