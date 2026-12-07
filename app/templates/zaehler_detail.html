@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block title %}{{ art_name(zaehler.art) }} {{ zaehler.nummer }}{% endblock %}
+{% block content %}
+<h1 id="zaehler-titel">{{ art_name(zaehler.art) }} {{ zaehler.nummer }}</h1>
+<p><a href="{{ url_for('main.zaehler_liste', id=zaehler.wohneinheit_id) }}">Zurück zu den Zählern ({{ zaehler.einheit }})</a></p>
+{% if nachfolger or vorgaenger %}<div id="zaehler-status" class="hinweis">
+{% if nachfolger %}<p>Ausgebaut am {{ ausbau | datum }}, ersetzt durch <a href="{{ url_for('main.zaehler_detail', id=nachfolger.id) }}">{{ nachfolger.nummer }}</a></p>{% endif %}
+{% if vorgaenger %}<p>Eingebaut am {{ einbau | datum }}, ersetzt <a href="{{ url_for('main.zaehler_detail', id=vorgaenger.id) }}">{{ vorgaenger.nummer }}</a></p>{% endif %}
+</div>{% endif %}
+{% if ablesungen %}
+<div class="table-wrap"><table id="ablesungen">
+<thead><tr><th>Datum</th><th>Stand</th><th>Verbrauch</th><th>Notiz</th><th></th></tr></thead>
+<tbody>{% for a in ablesungen %}
+<tr><td data-label="Datum">{{ a.row.datum | datum }}</td>
+<td data-label="Stand">{{ a.row.stand_milli | stand(zaehler.art) }}</td>
+<td class="verbrauch" data-label="Verbrauch">{% if a.verbrauch is not none %}{{ a.verbrauch | stand(zaehler.art) }}{% endif %}</td>
+<td data-label="Notiz">{{ a.row.notiz or '' }}</td>
+<td>{% if not archiviert %}<a class="ablesung-bearbeiten" href="{{ url_for('main.ablesung_bearbeiten', id=a.row.id) }}">Bearbeiten</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p>Noch keine Ablesungen erfasst.</p>{% endif %}
+{% if archiviert %}<p class="hinweis" id="archiv-hinweis">Die Wohneinheit oder Immobilie ist archiviert; Ablesungen sind schreibgeschützt.</p>
+{% else %}{% if nachfolger %}<p class="hinweis" id="ausbau-hinweis">Der Zähler ist ausgebaut; neue Ablesungen werden am Ersatzzähler erfasst.</p>
+{% else %}<h2>Ablesung erfassen</h2>
+{% with action=url_for('main.ablesung_neu', id=zaehler.id) %}{% include '_ablesung_form.html' %}{% endwith %}
+<h2>Zähler tauschen</h2>
+{% if tausch_fehler %}<div id="tausch-fehler" class="fehler" role="alert">{{ tausch_fehler }}</div>{% endif %}
+<form method="post" action="{{ url_for('main.zaehler_tausch', id=zaehler.id) }}" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="tausch_datum">Datum des Tauschs</label><input type="date" id="tausch_datum" name="tausch_datum" value="{{ tausch_form.get('tausch_datum', '') }}" required>
+<label for="tausch_endstand">Endstand alter Zähler</label><input id="tausch_endstand" name="tausch_endstand" inputmode="decimal" value="{{ tausch_form.get('tausch_endstand', '') }}" required>
+<label for="tausch_nummer">Nummer neuer Zähler</label><input id="tausch_nummer" name="tausch_nummer" maxlength="50" value="{{ tausch_form.get('tausch_nummer', '') }}" required>
+<label for="tausch_startstand">Startstand neuer Zähler</label><input id="tausch_startstand" name="tausch_startstand" inputmode="decimal" value="{{ tausch_form.get('tausch_startstand', '') }}" required>
+<button id="tausch-speichern" type="submit">Zähler tauschen</button>
+</form>
+{% endif %}{% endif %}
+{% if nachfolger and tausch_fehler %}<div id="tausch-fehler" class="fehler" role="alert">{{ tausch_fehler }}</div>{% endif %}
+{% endblock %}

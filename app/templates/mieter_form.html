@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}Mieter bearbeiten{% endblock %}
+{% block content %}
+<h1>Mieter bearbeiten</h1>
+{% if mieter.archiviert_am %}
+{% with obj=mieter, gruende={}, kann_reaktivieren=true, reaktivieren_url=url_for('main.mieter_reaktivieren', id=mieter.id) %}{% include '_archiv_status.html' %}{% endwith %}
+{% else %}
+{% include '_fehler.html' %}
+<form method="post" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="vorname">Vorname</label><input id="vorname" name="vorname" value="{{ form.get('vorname', '') }}" required>
+<label for="nachname">Nachname</label><input id="nachname" name="nachname" value="{{ form.get('nachname', '') }}" required>
+<label for="email">E-Mail (optional)</label><input id="email" name="email" type="email" value="{{ form.get('email', '') }}">
+<label for="telefon">Telefon (optional)</label><input id="telefon" name="telefon" type="tel" value="{{ form.get('telefon', '') }}">
+<button id="mieter-speichern" type="submit">{{ icon('save') }}Speichern</button>
+</form>
+<p><a id="mieter-archivieren" href="{{ url_for('main.mieter_archivieren', id=mieter.id) }}">Mieter archivieren</a></p>
+{% endif %}
+<p><a href="{{ url_for('main.mieter_liste') }}">Zurück zur Mieterliste</a></p>
+{% endblock %}

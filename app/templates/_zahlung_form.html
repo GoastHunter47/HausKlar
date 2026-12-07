@@ -1,0 +1,8 @@
+{% if fehler %}<div id="zahlung-fehler" class="fehler" role="alert"><ul>{% for f in fehler %}<li>{{ f }}</li>{% endfor %}</ul></div>{% endif %}
+<form method="post" action="{{ action }}" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="zahlung_datum">Datum</label><input type="date" id="zahlung_datum" name="zahlung_datum" value="{{ form.get('zahlung_datum', '') }}" required>
+<label for="zahlung_betrag">Betrag (€)</label><input id="zahlung_betrag" name="zahlung_betrag" inputmode="decimal" value="{{ form.get('zahlung_betrag', '') }}" required>
+<label for="zahlung_notiz">Notiz (optional)</label><input id="zahlung_notiz" name="zahlung_notiz" value="{{ form.get('zahlung_notiz', '') }}">
+<button id="zahlung-speichern" type="submit">{{ icon('save') }}Speichern</button>
+</form>

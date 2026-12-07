@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block title %}Zahlung bearbeiten{% endblock %}
+{% block content %}
+<h1>Zahlung bearbeiten: {{ v.vorname }} {{ v.nachname }}</h1>
+<p><a href="{{ url_for('main.vertrag_konto', id=v.id) }}">Zurück zum Mietkonto</a></p>
+{% if archiviert %}<p class="hinweis" id="archiv-hinweis">Mieter, Wohneinheit oder Immobilie ist archiviert; Zahlungen sind schreibgeschützt.</p>
+{% else %}{% with action='' %}{% include '_zahlung_form.html' %}{% endwith %}{% endif %}
+{% endblock %}

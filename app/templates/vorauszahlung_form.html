@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Vorauszahlung bearbeiten' if aenderung else 'Neue Vorauszahlung' }}{% endblock %}
+{% block content %}
+<h1>{{ 'Vorauszahlung bearbeiten' if aenderung else 'Neue Vorauszahlung' }}: {{ v.vorname }} {{ v.nachname }}</h1>
+<p>{{ v.immobilie }} – {{ v.einheit }}, <a href="{{ url_for('main.vertrag_detail', id=v.id) }}">zum Mietvertrag</a></p>
+{% if archiviert %}<p class="hinweis" id="archiv-hinweis">Mieter, Wohneinheit oder Immobilie ist archiviert; Vorauszahlungen sind schreibgeschützt.</p>
+{% else %}
+{% include '_fehler.html' %}
+<form method="post" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% if not aenderung %}<input type="hidden" name="grundlage_jahr" value="{{ form.get('grundlage_jahr', '') }}">{% endif %}
+<label for="va_betrag">Neue monatliche Nebenkostenvorauszahlung in €</label><input id="va_betrag" name="va_betrag" inputmode="decimal" value="{{ form.get('va_betrag', '') }}" required>
+<label for="va_gueltig_ab">Gültig ab (Erster eines künftigen Monats)</label><input type="date" id="va_gueltig_ab" name="va_gueltig_ab" value="{{ form.get('va_gueltig_ab', '') }}" required>
+<button id="va-speichern" type="submit">{{ icon('save') }}Speichern</button>
+</form>
+{% endif %}
+{% endblock %}

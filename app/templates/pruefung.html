@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Rechtsprüfung {{ jahr or '' }} {{ immobilie.bezeichnung }}{% endblock %}
+{% block content %}
+{% if fehler %}
+<h1 id="pruefung-titel">Rechtsprüfung: {{ immobilie.bezeichnung }}</h1>
+<div id="fehler" class="fehler" role="alert"><strong>Die Prüfung ist nicht möglich:</strong>
+<ul>{% for f in fehler %}<li>{{ f }}</li>{% endfor %}</ul></div>
+<p><a href="{{ url_for('main.abrechnung_uebersicht', id=immobilie.id) }}">Zur Abrechnungsübersicht</a></p>
+{% else %}
+<h1 id="pruefung-titel">Rechtsprüfung {{ jahr }}: {{ immobilie.bezeichnung }}</h1>
+<p><a id="zur-uebersicht" href="{{ url_for('main.abrechnung_uebersicht', id=immobilie.id, jahr=jahr) }}">Zurück zur Abrechnungsübersicht</a></p>
+<p id="pruefung-hinweis" class="hinweis">Automatische Plausibilitätsprüfung – ersetzt keine Rechtsberatung.</p>
+<p id="pruefung-zusammenfassung"><strong>{{ pruefung.zusammenfassung }}</strong></p>
+<ul id="pruefpunkte">{% for p in pruefung.punkte %}
+<li id="pruefpunkt-{{ p.code }}" class="pruefpunkt pruefpunkt-{{ p.status }}">
+<h2><span class="ampel ampel-{{ p.status }}"><span aria-hidden="true">{{ status_symbol[p.status] }}</span> {{ status_text[p.status] }}</span> {{ p.titel }}</h2>
+<p class="begruendung">{{ p.text }}</p>
+{% if p.liste %}<ul class="pruefliste">{% for z in p.liste %}<li>{{ z }}</li>{% endfor %}</ul>{% endif %}
+{% if p.link == 'vermieter' %}<p><a href="{{ url_for('auth.vermieter_seite') }}">Vermieterdaten erfassen</a></p>{% endif %}
+<p class="rechtsgrundlage klein">Rechtsgrundlage: {{ p.grundlage }}</p>
+</li>{% endfor %}</ul>
+{% endif %}
+{% endblock %}

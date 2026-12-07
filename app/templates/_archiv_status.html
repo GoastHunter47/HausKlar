@@ -1,0 +1,6 @@
+<div id="archiv-status" class="archiv-status">
+<p><strong>Archiviert am {{ obj.archiviert_am | datum }}</strong>{% if obj.archiv_grund %} – Grund: {{ gruende.get(obj.archiv_grund, obj.archiv_grund) }}{% endif %}</p>
+{% if obj.archiv_notiz %}<p>Notiz: {{ obj.archiv_notiz }}</p>{% endif %}
+{% if kann_reaktivieren %}<form method="post" action="{{ reaktivieren_url }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button id="reaktivieren" type="submit">Reaktivieren</button></form>{% else %}<p>Die Wohneinheit kann erst nach Reaktivierung der Immobilie reaktiviert werden.</p>{% endif %}
+</div>

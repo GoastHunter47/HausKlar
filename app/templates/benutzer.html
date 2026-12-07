@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block title %}Benutzer{% endblock %}
+{% block content %}
+<h1>Benutzer</h1>
+<p><a id="neuer-benutzer" class="button" href="{{ url_for('auth.benutzer_neu') }}">{{ icon('plus') }}Neuer Benutzer</a></p>
+<div class="table-wrap"><table id="benutzer-liste">
+<thead><tr><th>Benutzername</th><th>Rolle</th><th>Status</th><th>Aktionen</th></tr></thead>
+<tbody>{% for b in benutzer %}<tr>
+<td data-label="Benutzername">{{ b['benutzername'] }}</td>
+<td data-label="Rolle">{{ 'Administrator' if b['ist_admin'] else 'Benutzer' }}</td>
+<td data-label="Status">{{ 'aktiv' if b['aktiv'] else 'deaktiviert' }}</td>
+<td class="aktionen">
+<a href="{{ url_for('auth.benutzer_passwort', id=b['id']) }}">Passwort zurücksetzen</a>
+<form class="inline" method="post" action="{{ url_for('auth.benutzer_aktiv', id=b['id']) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="aktiv" value="{{ 0 if b['aktiv'] else 1 }}"><button type="submit">{{ 'Deaktivieren' if b['aktiv'] else 'Aktivieren' }}</button></form>
+<form class="inline" method="post" action="{{ url_for('auth.benutzer_admin', id=b['id']) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="ist_admin" value="{{ 0 if b['ist_admin'] else 1 }}"><button type="submit">{{ 'Adminrecht entziehen' if b['ist_admin'] else 'Adminrecht setzen' }}</button></form>
+</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

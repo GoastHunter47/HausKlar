@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}Nebenkostenabrechnung {{ immobilie.bezeichnung }} {{ jahr }}{% endblock %}
+{% block content %}
+<h1 id="abrechnung-titel">Nebenkostenabrechnung: {{ immobilie.bezeichnung }} {{ jahr }}</h1>
+<p><a href="{{ url_for('main.immobilie_detail', id=immobilie.id) }}">Zurück zur Immobilie</a> · <a id="pruefung-oeffnen" href="{{ url_for('main.abrechnung_pruefung', id=immobilie.id, jahr=jahr) }}">Rechtsprüfung</a></p>
+<form id="jahr-auswahl" method="get" class="aktionen">
+<label for="jahr">Jahr</label><input id="jahr" name="jahr" inputmode="numeric" value="{{ jahr }}">
+<button type="submit">Anzeigen</button></form>
+{% include '_abrechnung_status.html' %}
+{% if a.fehler is not none %}
+{% include '_abrechnung_fehler.html' %}
+{% else %}
+{% if a.get('schaetzungen') %}<section id="abrechnung-schaetzung" class="hinweis"><h2>Geschätzte Zählerstände</h2>
+<ul>{% for s in a.get('schaetzungen') %}<li>{{ schaetzung_zeile(s) }}</li>{% endfor %}</ul></section>
+{% endif %}
+{% if not a.kosten %}<p id="keine-kosten">Für {{ jahr }} sind keine umlagefähigen Kosten erfasst.</p>
+{% else %}
+<h2>Umlagefähige Kosten</h2>
+<div class="table-wrap"><table id="kosten-uebersicht">
+<thead><tr><th>Kostenart</th><th>Gesamtbetrag</th><th>Schlüssel</th></tr></thead>
+<tbody>{% for k in a.kosten %}<tr><td data-label="Kostenart">{{ k.name }}</td><td class="betrag" data-label="Gesamtbetrag">{{ k.gesamt_cent | eur }}</td><td data-label="Schlüssel">{{ k.schluessel_name or schluessel_namen[k.schluessel] }}{% if k.verbrauchsanteil %} ({{ k.verbrauchsanteil }} %){% endif %}</td></tr>{% endfor %}</tbody></table></div>
+<p>Umlagefähige Gesamtkosten: <strong id="gesamtkosten-umlagefaehig">{{ a.gesamt_cent | eur }}</strong></p>
+<p>Leerstandsanteil (Vermieter): <strong id="leerstand-anteil">{{ a.leerstand_cent | eur }}</strong></p>
+{% endif %}
+{% if not a.vertraege %}<p id="keine-vertraege">Für {{ jahr }} gibt es keine Mietverträge.</p>
+{% else %}
+<h2>Abrechnung je Mieter</h2>
+<div class="table-wrap"><table id="abrechnung-mieter">
+<thead><tr><th>Mieter</th><th>Einheit</th><th>Zeitraum</th><th>Kostenanteil</th><th>Vorauszahlungen Soll</th><th>Vorauszahlungen Ist</th><th>Ergebnis</th><th></th></tr></thead>
+<tbody>{% for v in a.vertraege %}
+<tr><td data-label="Mieter">{{ v.vorname }} {{ v.nachname }}</td>
+<td data-label="Einheit">{{ v.einheit }}</td>
+<td class="zeitraum" data-label="Zeitraum">{{ v.von | datum }} – {{ v.bis | datum }}</td>
+<td class="betrag" data-label="Kostenanteil">{{ v.anteil_cent | eur }}</td>
+<td class="betrag vorauszahlung-soll" data-label="Vorauszahlungen Soll">{{ v.vorauszahlung_cent | eur }}</td>
+<td class="betrag vorauszahlung-ist" data-label="Vorauszahlungen Ist">{% if v.get('vorauszahlung_ist_cent') is none %}–{% else %}{{ v.vorauszahlung_ist_cent | eur }}{% endif %}</td>
+<td class="ergebnis betrag" data-label="Ergebnis">{{ ergebnis_text(v.saldo_cent) }}</td>
+<td><a class="abrechnung-anzeigen" href="{{ url_for('main.vertrag_abrechnung', id=v.id, jahr=jahr) }}">Abrechnung</a></td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+{% if festschreibbar %}
+<form id="festschreiben-form" method="post" action="{{ url_for('main.abrechnung_festschreiben', id=immobilie.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="jahr" value="{{ jahr }}">
+<button id="abrechnung-festschreiben" type="submit">{{ 'Neu festschreiben' if fassung else 'Abrechnung festschreiben' }}</button></form>
+{% endif %}
+{% endif %}
+{% endblock %}

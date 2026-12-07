@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block title %}Umlageschlüssel {{ immobilie.bezeichnung }}{% endblock %}
+{% block content %}
+<h1 id="schluessel-titel">Umlageschlüssel: {{ immobilie.bezeichnung }}</h1>
+<p><a href="{{ url_for('main.immobilie_detail', id=immobilie.id) }}">Zurück zur Immobilie</a></p>
+{% if archiviert %}<p class="hinweis" id="archiv-hinweis">Die Immobilie ist archiviert; die Umlageschlüssel sind schreibgeschützt.</p>
+{% else %}
+{% include '_fehler.html' %}
+<form id="schluessel-form" method="post" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% endif %}
+{% if aktueller_benutzer['ist_admin'] %}<p><a id="beschreibungen-bearbeiten" href="{{ url_for('main.umlage_beschreibungen') }}">Beschreibungen bearbeiten</a></p>{% endif %}
+<div class="table-wrap"><table id="schluessel">
+<thead><tr><th>Kostenart</th><th>Umlageschlüssel</th><th>Verbrauchsanteil</th><th>Beschreibung</th></tr></thead>
+<tbody>{% for art, name in arten %}{% set wert = aktuell.get(art, 'wohnflaeche') %}
+<tr><td data-label="Kostenart">{% if not archiviert %}<label for="schluessel-{{ art }}">{{ name }}</label>{% else %}{{ name }}{% endif %}</td>
+<td data-label="Umlageschlüssel">{% if archiviert %}{{ dict(optionen).get(wert, wert) }}{% else %}<select id="schluessel-{{ art }}" name="schluessel_{{ art }}">{% for key, label in optionen if key != 'verbrauch' or art in verbrauch_arten %}
+<option value="{{ key }}"{% if wert == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endif %}</td>
+<td data-label="Verbrauchsanteil">{% if art in anteil_arten and not wert.startswith('eigen-') %}{% if archiviert %}{% if wert == 'verbrauch' %}{{ anteile.get(art, 70) }} %{% else %}–{% endif %}{% else %}<label class="nur-lesehilfe" for="anteil-{{ art }}">Verbrauchsanteil {{ name }}</label><select id="anteil-{{ art }}" name="anteil_{{ art }}">{% for w in anteil_werte %}
+<option value="{{ w }}"{% if anteile.get(art, 70) == w %} selected{% endif %}>{{ w }} %</option>{% endfor %}</select>{% endif %}{% else %}–{% endif %}</td>
+<td class="beschreibung" id="erlaeuterung-{{ art }}" data-label="Beschreibung">{{ beschreibungen.get(wert, '') }}</td></tr>{% endfor %}</tbody></table></div>
+{% if not archiviert %}<p><button id="schluessel-speichern" type="submit">{{ icon('save') }}Speichern</button></p>
+</form>{% endif %}
+<section id="eigene-schluessel">
+<h2>Eigene Schlüssel</h2>
+{% if not archiviert %}<p><a id="neuer-eigener-schluessel" class="button" href="{{ url_for('main.eigener_schluessel_neu', id=immobilie.id) }}">{{ icon('plus') }}Neuer Schlüssel</a></p>{% endif %}
+{% if eigene %}<div class="table-wrap"><table id="eigene-schluessel-liste">
+<thead><tr><th>Name</th><th>Summe der Anteile</th><th></th></tr></thead>
+<tbody>{% for e in eigene %}<tr><td data-label="Name">{{ e.name }}</td><td class="betrag" data-label="Summe der Anteile">{{ e.summe }}</td>
+<td><a id="eigener-schluessel-bearbeiten-{{ e.id }}" href="{{ url_for('main.eigener_schluessel_bearbeiten', id=immobilie.id, sid=e.id) }}">{{ icon('pencil') }}Bearbeiten</a></td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p>Noch keine eigenen Schlüssel angelegt.</p>{% endif %}
+{% if fehlende_anteile %}<p class="hinweis" id="fehlende-anteile">Fehlende Anteile (zählen als 0): {% for name, einheiten in fehlende_anteile %}{{ name }}: {{ einheiten | join(', ') }}{% if not loop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
+</section>
+{% endblock %}

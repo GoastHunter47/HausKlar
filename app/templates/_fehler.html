@@ -1,0 +1,2 @@
+{% if fehler %}<div id="fehler" class="fehler" role="alert"><strong>Die Eingaben konnten nicht gespeichert werden:</strong>
+<ul>{% for f in fehler %}<li>{{ f }}</li>{% endfor %}</ul></div>{% endif %}

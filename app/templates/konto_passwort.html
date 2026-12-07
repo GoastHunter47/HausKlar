@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}Passwort ändern{% endblock %}
+{% block content %}
+<h1>Passwort ändern</h1>
+{% include '_fehler.html' %}
+<form method="post" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="altes_passwort">Altes Passwort</label><input id="altes_passwort" name="altes_passwort" type="password" autocomplete="current-password" required>
+<label for="passwort">Neues Passwort (mindestens 10 Zeichen)</label><input id="passwort" name="passwort" type="password" autocomplete="new-password" required>
+<label for="passwort_wiederholung">Neues Passwort wiederholen</label><input id="passwort_wiederholung" name="passwort_wiederholung" type="password" autocomplete="new-password" required>
+<button id="passwort-speichern" type="submit">Passwort ändern</button>
+</form>
+{% endblock %}

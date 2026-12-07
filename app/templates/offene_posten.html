@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Offene Posten{% endblock %}
+{% block content %}
+<h1>Offene Posten</h1>
+{% if zeilen %}
+<div class="table-wrap"><table id="offene-posten">
+<thead><tr><th>Mieter</th><th>Immobilie – Einheit</th><th>Rückstand</th><th>Ältester offener Monat</th><th></th></tr></thead>
+<tbody>{% for z in zeilen %}
+<tr><td data-label="Mieter">{{ z.v.vorname }} {{ z.v.nachname }}</td>
+<td data-label="Immobilie – Einheit">{{ z.v.immobilie }} – {{ z.v.einheit }}</td>
+<td class="betrag rueckstand" data-label="Rückstand">{{ z.rueckstand | eur }}</td>
+<td data-label="Ältester offener Monat">{{ z.monat }}</td>
+<td class="aktionen-spalte"><a class="konto-anzeigen" href="{{ url_for('main.vertrag_konto', id=z.v.id) }}">Mietkonto</a>
+{% if z.aktiv %}<a id="op-bestaetigen-{{ z.v.id }}" class="button" title="Ältesten offenen Monat bestätigen" aria-label="Ältesten offenen Monat bestätigen" href="{{ url_for('main.konto_bestaetigen', id=z.v.id, monat=z.monat_iso, zurueck='offene-posten') }}">{{ icon('check') }}Bestätigen</a>{% endif %}</td></tr>{% endfor %}</tbody>
+<tfoot><tr id="offene-posten-summe"><th>Summe</th><td></td><td class="betrag" data-label="Summe">{{ summe | eur }}</td><td></td><td></td></tr></tfoot></table></div>
+{% else %}<p>Keine offenen Posten.</p>{% endif %}
+{% endblock %}

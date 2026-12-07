@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Mietvertrag bearbeiten' if bearbeiten else 'Neuer Mietvertrag' }}{% endblock %}
+{% block content %}
+<h1>{{ 'Mietvertrag bearbeiten' if bearbeiten else 'Neuer Mietvertrag' }}</h1>
+<p>Wohneinheit: <a href="{{ url_for('main.immobilie_detail', id=einheit.immobilie_id) }}">{{ einheit.immobilie_bezeichnung }}</a> – {{ einheit.bezeichnung }}{% if bearbeiten %}, Mieter: {{ vertrag.vorname }} {{ vertrag.nachname }}{% endif %}</p>
+{% include '_fehler.html' %}
+<form method="post" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% if not bearbeiten %}
+<fieldset><legend>Mieter</legend>
+<label for="vorname">Vorname</label><input id="vorname" name="vorname" value="{{ form.get('vorname', '') }}" required>
+<label for="nachname">Nachname</label><input id="nachname" name="nachname" value="{{ form.get('nachname', '') }}" required>
+<label for="email">E-Mail (optional)</label><input id="email" name="email" type="email" value="{{ form.get('email', '') }}">
+<label for="telefon">Telefon (optional)</label><input id="telefon" name="telefon" type="tel" value="{{ form.get('telefon', '') }}">
+</fieldset>
+{% endif %}
+<fieldset><legend>Vertrag</legend>
+<label for="beginn">Beginn</label><input id="beginn" name="beginn" type="date" value="{{ form.get('beginn', '') }}" required>
+<label for="ende">Ende (optional)</label><input id="ende" name="ende" type="date" value="{{ form.get('ende', '') }}">
+<label for="kaltmiete">Kaltmiete monatlich in €</label><input id="kaltmiete" name="kaltmiete" inputmode="decimal" value="{{ form.get('kaltmiete', '') }}" required>
+<label for="nk_vorauszahlung">Nebenkostenvorauszahlung monatlich in € (ab Vertragsbeginn)</label><input id="nk_vorauszahlung" name="nk_vorauszahlung" inputmode="decimal" value="{{ form.get('nk_vorauszahlung', '') }}" required>
+<label for="personen">Personenzahl</label><input id="personen" name="personen" type="text" inputmode="numeric" value="{{ form.get('personen', '') }}" required>
+</fieldset>
+<button id="vertrag-speichern" type="submit">{{ icon('save') }}Speichern</button>
+</form>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Immobilie bearbeiten' if bearbeiten else 'Neue Immobilie' }}{% endblock %}
+{% block content %}
+<h1>{{ 'Immobilie bearbeiten' if bearbeiten else 'Neue Immobilie' }}</h1>
+{% if bearbeiten and immobilie.archiviert_am %}
+<p>Diese Immobilie ist archiviert und schreibgeschützt. <a href="{{ url_for('main.immobilie_detail', id=immobilie.id) }}">Zur Immobilie</a></p>
+{% else %}
+{% include '_fehler.html' %}
+<form method="post" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="bezeichnung">Bezeichnung</label><input id="bezeichnung" name="bezeichnung" value="{{ form.get('bezeichnung', '') }}" required>
+<label for="strasse">Straße</label><input id="strasse" name="strasse" value="{{ form.get('strasse', '') }}" required>
+<label for="plz">PLZ</label><input id="plz" name="plz" inputmode="numeric" value="{{ form.get('plz', '') }}" required>
+<label for="ort">Ort</label><input id="ort" name="ort" value="{{ form.get('ort', '') }}" required>
+<label class="check"><input type="checkbox" id="weg" name="weg" value="1" {{ 'checked' if form.get('weg') }}> Wohnungseigentümergemeinschaft (WEG)</label>
+<label for="gesamt_mea">Gesamt-MEA (nur bei WEG)</label><input id="gesamt_mea" name="gesamt_mea" inputmode="decimal" value="{{ form.get('gesamt_mea', '') }}">
+<button id="speichern" type="submit">{{ icon('save') }}Speichern</button>
+</form>
+{% endif %}
+{% endblock %}

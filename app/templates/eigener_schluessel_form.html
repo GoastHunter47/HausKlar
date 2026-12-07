@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% set bearbeiten = schluessel is not none %}
+{% block title %}{{ 'Eigenen Schlüssel bearbeiten' if bearbeiten else 'Neuer eigener Schlüssel' }}{% endblock %}
+{% block content %}
+<h1>{{ 'Eigenen Schlüssel bearbeiten' if bearbeiten else 'Neuer eigener Schlüssel' }}</h1>
+<p>Immobilie: <a href="{{ url_for('main.umlageschluessel', id=immobilie.id) }}">{{ immobilie.bezeichnung }}</a></p>
+{% if immobilie.archiviert_am %}
+<p class="hinweis" id="archiv-hinweis">Die Immobilie ist archiviert; die Umlageschlüssel sind schreibgeschützt.</p>
+{% else %}
+{% include '_fehler.html' %}
+<form id="eigener-schluessel-form" method="post" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="eigener_name">Name</label><input id="eigener_name" name="eigener_name" maxlength="{{ max_name }}" value="{{ form.get('eigener_name', '') }}" required>
+<label for="eigene_beschreibung">Beschreibung (erscheint als Erläuterung in der Abrechnung)</label><textarea id="eigene_beschreibung" name="eigene_beschreibung" rows="4" maxlength="{{ max_beschreibung }}" required>{{ form.get('eigene_beschreibung', '') }}</textarea>
+<h2>Anteil je Wohneinheit</h2>
+{% for e in einheiten %}<label for="anteil-einheit-{{ e.id }}">{{ e.bezeichnung }}</label><input id="anteil-einheit-{{ e.id }}" name="anteil-einheit-{{ e.id }}" inputmode="decimal" value="{{ form.get('anteil-einheit-' ~ e.id, '') }}">
+{% else %}<p>Die Immobilie hat keine aktiven Wohneinheiten.</p>{% endfor %}
+<button id="eigener-schluessel-speichern" type="submit">{{ icon('save') }}Speichern</button>
+</form>
+{% if bearbeiten %}<form method="post" action="{{ url_for('main.eigener_schluessel_loeschen', id=immobilie.id, sid=schluessel.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button id="eigener-schluessel-loeschen" type="submit">{{ icon('trash-2') }}Schlüssel löschen</button>
+</form>{% endif %}
+{% endif %}
+{% endblock %}

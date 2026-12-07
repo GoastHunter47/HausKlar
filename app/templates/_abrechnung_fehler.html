@@ -1,0 +1,6 @@
+{% if a.fehler_art == 'verbrauch' %}
+<div class="fehler" id="abrechnung-fehler" role="alert"><p>Die Verteilung nach Verbrauch ist nicht möglich:</p>
+<ul>{% for m in a.fehler %}<li>{{ m }}</li>{% endfor %}</ul></div>
+{% else %}
+<p class="fehler" id="abrechnung-fehler" role="alert">Für den Umlageschlüssel MEA fehlen Angaben bei: {{ a.fehler | join(', ') }}</p>
+{% endif %}

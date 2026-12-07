@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}Zähler: {{ einheit.bezeichnung }}{% endblock %}
+{% block content %}
+<h1 id="zaehler-titel">Zähler: {{ einheit.bezeichnung }}</h1>
+<p><a href="{{ url_for('main.immobilie_detail', id=einheit.immobilie_id) }}">Zurück zur Immobilie {{ einheit.immobilie_bezeichnung }}</a></p>
+{% if zaehler %}
+<div class="table-wrap"><table id="zaehler-liste">
+<thead><tr><th>Art</th><th>Nummer</th><th>Letzte Ablesung</th><th></th></tr></thead>
+<tbody>{% for z in zaehler %}
+<tr><td data-label="Art">{{ art_name(z.art) }}</td>
+<td data-label="Nummer">{{ z.nummer }}{% if z.ausgebaut %} <span class="ausgebaut">ausgebaut</span>{% endif %}</td>
+<td data-label="Letzte Ablesung">{% if z.letzte_datum %}{{ z.letzte_datum | datum }}: {{ z.letzte_stand | stand(z.art) }}{% else %}–{% endif %}</td>
+<td><a class="ablesungen-link" href="{{ url_for('main.zaehler_detail', id=z.id) }}">Ablesungen</a></td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p>Noch keine Zähler erfasst.</p>{% endif %}
+{% if archiviert %}<p class="hinweis" id="archiv-hinweis">Die Wohneinheit oder Immobilie ist archiviert; Zähler sind schreibgeschützt.</p>
+{% else %}
+<h2>Zähler anlegen</h2>
+{% if fehler %}<div id="zaehler-fehler" class="fehler" role="alert">{{ fehler }}</div>{% endif %}
+<form method="post" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="zaehler_art">Art</label><select id="zaehler_art" name="zaehler_art">{% for key, (name, einheit_name) in arten.items() %}<option value="{{ key }}"{% if form.get('zaehler_art') == key %} selected{% endif %}>{{ name }} ({{ einheit_name }})</option>{% endfor %}</select>
+<label for="zaehler_nummer">Zählernummer</label><input id="zaehler_nummer" name="zaehler_nummer" maxlength="50" value="{{ form.get('zaehler_nummer', '') }}" required>
+<button id="zaehler-speichern" type="submit">{{ icon('save') }}Speichern</button>
+</form>
+{% endif %}
+{% endblock %}

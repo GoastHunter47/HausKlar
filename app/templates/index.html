@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Immobilien{% endblock %}
+{% block content %}
+<div id="start-banner"><h1>Immobilien</h1>
+<a id="neue-immobilie" class="button" href="{{ url_for('main.immobilie_neu') }}">{{ icon('plus') }}Neue Immobilie</a></div>
+<p>{% if archiv %}<a href="{{ url_for('main.index') }}">Archiv ausblenden</a>{% else %}<a id="archiv-anzeigen" href="{{ url_for('main.index', archiv=1) }}">Archiv anzeigen</a>{% endif %}</p>
+{% if immobilien %}
+<div id="immobilien">{% for i in immobilien %}
+<article id="immobilie-karte-{{ i.id }}" class="immobilie-karte{% if i.archiviert_am %} archiviert{% endif %}">
+<h2>{{ icon('home') }}<a href="{{ url_for('main.immobilie_detail', id=i.id) }}">{{ i.bezeichnung }}</a>{% if i.archiviert_am %} <span class="archiv-marke">Archiviert</span>{% endif %}</h2>
+<p class="adresse">{{ icon('map-pin') }}<span>{{ i.strasse }}, {{ i.plz }} {{ i.ort }}</span></p>
+<p class="art">{{ icon('file-text') }}<span>Art: {{ 'WEG' if i.ist_weg else 'Mietobjekt' }}</span></p>
+<p class="einheiten">{{ icon('layers') }}<span>Einheiten: {{ i.einheiten }}</span></p>
+<p class="leerstand{% if i.leerstand > 0 %} leerstand-warnung{% endif %}">{{ icon('key') }}<span>Leerstand: {{ i.leerstand }}</span></p>
+</article>{% endfor %}</div>
+{% else %}<p>Noch keine Immobilien erfasst.</p>{% endif %}
+{% endblock %}

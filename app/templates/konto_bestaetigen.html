@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Monat bestätigen{% endblock %}
+{% block content %}
+<h1>{{ 'Alle bis heute bestätigen' if alle else 'Monat bestätigen' }}: {{ v.vorname }} {{ v.nachname }}</h1>
+{% include '_fehler.html' %}
+{% if monate %}
+{% if alle %}<p id="bestaetigung-hinweis" class="hinweis">{{ monate | length }} {{ 'Monat' if monate | length == 1 else 'Monate' }} ({{ monat_text(monate[0]) }} bis {{ monat_text(monate[-1]) }}) über insgesamt {{ gesamt | eur }} buchen?</p>
+{% else %}<p id="bestaetigung-hinweis" class="hinweis">Zahlung für {{ monat_text(monate[0]) }} über {{ gesamt | eur }} mit Datum {{ buchungsdatum(monate[0]) | datum }} buchen?</p>{% endif %}
+<p class="klein">Es wird je Monat eine normale Zahlung gebucht; sie kann später über „Bearbeiten“ korrigiert werden. Es wird nichts gelöscht.</p>
+<form method="post" action="{{ url_for('main.konto_bestaetigen', id=v.id) }}" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% if alle %}<input type="hidden" name="alle" value="1">{% else %}<input type="hidden" name="monat" value="{{ '%d-%02d' % (monate[0].jahr, monate[0].monat) }}">{% endif %}
+{% if zurueck %}<input type="hidden" name="zurueck" value="{{ zurueck }}">{% endif %}
+<div class="formular-aktionen"><button id="bestaetigung-buchen" type="submit">{{ icon('check') }}Buchen</button>
+<a id="bestaetigung-abbrechen" class="button" href="{{ abbruch }}">Abbrechen</a></div>
+</form>
+{% else %}<p><a id="bestaetigung-abbrechen" href="{{ abbruch }}">Zurück</a></p>{% endif %}
+{% endblock %}

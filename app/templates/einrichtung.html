@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% set auth_seite = true %}
+{% block title %}Ersteinrichtung{% endblock %}
+{% block content %}
+<h1>Ersteinrichtung</h1>
+<p>Legen Sie das erste Administratorkonto an. Diese Seite ist danach gesperrt.</p>
+{% include '_fehler.html' %}
+<form method="post" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="benutzername">Benutzername</label><input id="benutzername" name="benutzername" value="{{ name }}" autocomplete="username" required>
+<label for="passwort">Passwort (mindestens 10 Zeichen)</label><input id="passwort" name="passwort" type="password" autocomplete="new-password" required>
+<label for="passwort_wiederholung">Passwort wiederholen</label><input id="passwort_wiederholung" name="passwort_wiederholung" type="password" autocomplete="new-password" required>
+<button id="einrichten" type="submit">Administrator anlegen</button>
+</form>
+{% endblock %}

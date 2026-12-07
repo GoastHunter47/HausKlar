@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}Beschreibungen der Umlageschlüssel{% endblock %}
+{% block content %}
+<h1 id="beschreibungen-titel">Beschreibungen der Umlageschlüssel</h1>
+<p class="klein">Diese Texte erscheinen auf den Umlageschlüssel-Seiten aller Immobilien. Höchstens {{ max_laenge }} Zeichen je Text.</p>
+{% include '_fehler.html' %}
+<form id="beschreibungen-form" method="post" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% for key, name in schluessel.items() %}<label for="beschreibung-{{ key }}">{{ name }}</label>
+<textarea id="beschreibung-{{ key }}" name="beschreibung_{{ key }}" rows="4" maxlength="{{ max_laenge }}" required>{{ texte[key] }}</textarea>
+<p class="beschreibung-aktion"><button id="zuruecksetzen-{{ key }}" type="submit" formaction="{{ url_for('main.umlage_beschreibung_zuruecksetzen', schluessel=key) }}" formnovalidate>Standardtext wiederherstellen</button></p>
+{% endfor %}
+<div class="formular-aktionen"><button id="beschreibungen-speichern" type="submit">{{ icon('save') }}Speichern</button></div>
+</form>
+{% endblock %}

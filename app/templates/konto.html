@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}Mietkonto {{ v.nachname }}{% endblock %}
+{% block content %}
+<h1>Mietkonto: {{ v.vorname }} {{ v.nachname }}</h1>
+<p>{{ v.immobilie }} – {{ v.einheit }}, <a href="{{ url_for('main.vertrag_detail', id=v.id) }}">zum Mietvertrag</a></p>
+<p id="konto-saldo" class="saldo">{% if konto.rueckstand %}Rückstand: {{ konto.rueckstand | eur }}{% elif konto.guthaben %}Guthaben: {{ konto.guthaben | eur }}{% else %}Ausgeglichen{% endif %}</p>
+{% if konto.monate %}
+{% if aeltester %}<p><a id="alle-bestaetigen" class="button" href="{{ url_for('main.konto_bestaetigen', id=v.id, alle=1) }}">{{ icon('check') }}Alle bis heute bestätigen</a></p>{% endif %}
+<div id="kontoauszug">{% for j in jahre %}
+<details class="jahr" id="jahr-{{ j.jahr }}"{% if j.geoeffnet %} open{% endif %}>
+<summary>{{ j.jahr }} · Soll {{ j.soll | eur }} · getilgt {{ j.getilgt | eur }} · offen {{ j.offen | eur }}</summary>
+<div class="table-wrap"><table class="kontoauszug-jahr">
+<thead><tr><th>Monat</th><th>Soll</th><th>getilgt</th><th>offen</th><th></th></tr></thead>
+<tbody>{% for m in j.monate %}
+<tr id="monat-{{ m.jahr }}-{{ '%02d' % m.monat }}"><td data-label="Monat">{{ m.name }}</td><td class="betrag" data-label="Soll">{{ m.soll | eur }}</td>
+<td class="betrag" data-label="getilgt">{{ m.getilgt | eur }}</td>
+<td class="betrag offen" data-label="offen">{{ m.offen | eur }}</td>
+<td>{% if aeltester == (m.jahr, m.monat) %}<a id="monat-bestaetigen" class="button" href="{{ url_for('main.konto_bestaetigen', id=v.id, monat='%d-%02d' % (m.jahr, m.monat)) }}">{{ icon('check') }}Monat bestätigen</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+</details>{% endfor %}
+<div class="table-wrap"><table id="kontoauszug-summe">
+<tfoot><tr><th>Summe</th><td class="betrag" data-label="Soll">{{ konto.soll | eur }}</td><td class="betrag" id="konto-summe-getilgt" data-label="getilgt">{{ konto.getilgt | eur }}</td><td class="betrag" data-label="offen">{{ konto.offen | eur }}</td></tr></tfoot></table></div>
+</div>
+<p>Zahlungen insgesamt: <strong id="konto-summe-zahlungen">{{ konto.zahlungen | eur }}</strong></p>
+{% else %}<p>Noch kein Soll: Der Vertrag beginnt erst in der Zukunft.</p>{% endif %}
+<h2>Zahlungen</h2>
+{% if zahlungen %}
+<div id="zahlungen">{% for zj in zahlungsjahre %}
+<details class="jahr" id="zahlungen-{{ zj.jahr }}"{% if zj.geoeffnet %} open{% endif %}>
+<summary>{{ zj.jahr }} · {{ zj.zahlungen | length }} {{ 'Zahlung' if zj.zahlungen | length == 1 else 'Zahlungen' }} · {{ zj.summe | eur }}</summary>
+<div class="table-wrap"><table class="zahlungen-jahr">
+<thead><tr><th>Datum</th><th>Betrag</th><th>Notiz</th><th></th></tr></thead>
+<tbody>{% for z in zj.zahlungen %}
+<tr><td data-label="Datum">{{ z.datum | datum }}</td><td class="betrag" data-label="Betrag">{{ z.betrag_cent | eur }}</td>
+<td data-label="Notiz">{{ z.notiz or '' }}</td>
+<td>{% if not archiviert %}<a class="zahlung-bearbeiten" href="{{ url_for('main.zahlung_bearbeiten', id=z.id) }}">Bearbeiten</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+</details>{% endfor %}
+</div>
+{% else %}<p>Noch keine Zahlungen erfasst.</p>{% endif %}
+{% if archiviert %}<p class="hinweis" id="archiv-hinweis">Mieter, Wohneinheit oder Immobilie ist archiviert; Zahlungen sind schreibgeschützt.</p>
+{% else %}<h2>Zahlung erfassen</h2>
+{% with action=url_for('main.zahlung_neu', id=v.id) %}{% include '_zahlung_form.html' %}{% endwith %}{% endif %}
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}Neuer Benutzer{% endblock %}
+{% block content %}
+<h1>Neuer Benutzer</h1>
+{% include '_fehler.html' %}
+<form method="post" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="benutzername">Benutzername</label><input id="benutzername" name="benutzername" value="{{ form.get('benutzername', '') }}" autocomplete="off" required>
+<label for="passwort">Passwort (mindestens 10 Zeichen)</label><input id="passwort" name="passwort" type="password" autocomplete="new-password" required>
+<label for="passwort_wiederholung">Passwort wiederholen</label><input id="passwort_wiederholung" name="passwort_wiederholung" type="password" autocomplete="new-password" required>
+<label class="check"><input type="checkbox" id="ist_admin" name="ist_admin" value="1" {{ 'checked' if form.get('ist_admin') }}> Administrator</label>
+<button id="benutzer-speichern" type="submit">{{ icon('save') }}Speichern</button>
+</form>
+{% endblock %}

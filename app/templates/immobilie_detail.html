@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% block title %}{{ immobilie.bezeichnung }}{% endblock %}
+{% block content %}
+<h1 id="immobilie-titel">{{ immobilie.bezeichnung }}</h1>
+<p>{{ immobilie.strasse }}, {{ immobilie.plz }} {{ immobilie.ort }}</p>
+{% if immobilie.archiviert_am %}
+{% with obj=immobilie, kann_reaktivieren=true, reaktivieren_url=url_for('main.immobilie_reaktivieren', id=immobilie.id) %}{% include '_archiv_status.html' %}{% endwith %}
+{% else %}
+{% endif %}
+{% if immobilie.ist_weg %}
+<dl class="details" id="weg-angaben">
+<dt>Art</dt><dd>WEG</dd>
+<dt>Gesamt-MEA</dt><dd>{{ (immobilie.gesamt_mea | zahl) if immobilie.gesamt_mea is not none else 'nicht angegeben' }}</dd>
+<dt>Summe erfasster MEA</dt><dd>{{ mea_summe | zahl }}</dd>
+</dl>
+{% if ueberschritten %}<p class="hinweis" id="mea-hinweis">Hinweis: Die Summe der erfassten MEA ({{ mea_summe | zahl }}) übersteigt die Gesamt-MEA ({{ immobilie.gesamt_mea | zahl }}).</p>{% endif %}
+{% endif %}
+<div id="aktionsleiste" role="group" aria-label="Aktionen der Immobilie">
+<a id="belege-link" href="{{ url_for('main.beleg_liste', id=immobilie.id) }}">{{ icon('file-text') }}Belege und Kosten</a>
+<a id="abrechnung-link" href="{{ url_for('main.abrechnung_uebersicht', id=immobilie.id) }}">{{ icon('calculator') }}Nebenkostenabrechnung</a>
+<a id="umlageschluessel-link" href="{{ url_for('main.umlageschluessel', id=immobilie.id) }}">{{ icon('sliders') }}Umlageschlüssel</a>
+{% if not immobilie.archiviert_am %}<a id="immobilie-bearbeiten" href="{{ url_for('main.immobilie_bearbeiten', id=immobilie.id) }}">{{ icon('pencil') }}Immobilie bearbeiten</a>
+<a id="immobilie-archivieren" href="{{ url_for('main.immobilie_archivieren', id=immobilie.id) }}">{{ icon('archive') }}Immobilie archivieren</a>{% endif %}
+</div>
+<h2>Wohneinheiten</h2>
+{% if not immobilie.archiviert_am %}<p><a id="neue-einheit" class="button" href="{{ url_for('main.einheit_neu', id=immobilie.id) }}">{{ icon('plus') }}Neue Wohneinheit</a></p>{% endif %}
+<p>{% if archiv %}<a href="{{ url_for('main.immobilie_detail', id=immobilie.id) }}">Archiv ausblenden</a>{% else %}<a id="archiv-anzeigen" href="{{ url_for('main.immobilie_detail', id=immobilie.id, archiv=1) }}">Archiv anzeigen</a>{% endif %}</p>
+{% if einheiten %}
+<div class="table-wrap"><table id="einheiten">
+<thead><tr><th>Bezeichnung</th><th>Lage</th><th>Wohnfläche</th>{% if immobilie.ist_weg %}<th>MEA</th>{% endif %}<th>Mieter</th><th></th></tr></thead>
+<tbody>{% for e in einheiten %}
+<tr{% if e.archiviert_am %} class="archiviert"{% endif %}><td data-label="Bezeichnung">{{ e.bezeichnung }}{% if e.archiviert_am %} <span class="archiv-marke">Archiviert</span>{% endif %}</td>
+<td data-label="Lage">{{ e.lage or '–' }}</td>
+<td data-label="Wohnfläche">{{ e.wohnflaeche | area }}</td>
+{% if immobilie.ist_weg %}<td data-label="MEA">{{ (e.mea | zahl) if e.mea is not none else '–' }}</td>{% endif %}
+<td data-label="Mieter">{% if e.vertrag_id %}<a href="{{ url_for('main.vertrag_detail', id=e.vertrag_id) }}">{{ e.vorname }} {{ e.nachname }}</a>{% else %}Leerstand{% endif %}</td>
+<td><a class="zaehler-link" href="{{ url_for('main.zaehler_liste', id=e.id) }}">{{ icon('gauge') }}Zähler</a> <a class="einheit-bearbeiten" href="{{ url_for('main.einheit_bearbeiten', id=e.id) }}">{{ icon('pencil') }}Bearbeiten</a> {% if not e.archiviert_am and not immobilie.archiviert_am %}<a class="neuer-vertrag" href="{{ url_for('main.vertrag_neu', id=e.id) }}">{{ icon('file-plus') }}Neuer Mietvertrag</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p>Noch keine Wohneinheiten erfasst.</p>{% endif %}
+<p><a href="{{ url_for('main.index') }}">{{ icon('arrow-left') }}Zurück zur Immobilienliste</a></p>
+{% endblock %}

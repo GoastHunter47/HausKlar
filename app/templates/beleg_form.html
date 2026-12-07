@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Beleg bearbeiten' if bearbeiten else 'Neuer Beleg' }}{% endblock %}
+{% block content %}
+<h1>{{ 'Beleg bearbeiten' if bearbeiten else 'Neuer Beleg' }}</h1>
+<p>Immobilie: <a href="{{ url_for('main.immobilie_detail', id=immobilie.id) }}">{{ immobilie.bezeichnung }}</a></p>
+{% if immobilie.archiviert_am %}
+<p class="hinweis" id="archiv-hinweis">Die Immobilie ist archiviert; ihre Belege sind schreibgeschützt.</p>
+{% else %}
+{% include '_fehler.html' %}
+<form method="post"{% if not bearbeiten %} enctype="multipart/form-data"{% endif %} novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="kostenart">Kostenart</label>
+<select id="kostenart" name="kostenart">{% for key, name, umlage in kostenarten %}
+<option value="{{ key }}"{% if form.get('kostenart') == key %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+<label for="abrechnungsjahr">Abrechnungsjahr</label><input id="abrechnungsjahr" name="abrechnungsjahr" inputmode="numeric" value="{{ form.get('abrechnungsjahr', '') }}" required>
+<label for="datum">Datum</label><input id="datum" name="datum" type="date" value="{{ form.get('datum', '') }}" required>
+<label for="betrag">Betrag in Euro</label><input id="betrag" name="betrag" inputmode="decimal" value="{{ form.get('betrag', '') }}" required>
+<label for="lieferant">Lieferant</label><input id="lieferant" name="lieferant" value="{{ form.get('lieferant', '') }}" required>
+<label for="beschreibung">Beschreibung (optional)</label><input id="beschreibung" name="beschreibung" value="{{ form.get('beschreibung', '') }}">
+<label for="wohneinheit">Wohneinheit (optional)</label>
+<select id="wohneinheit" name="wohneinheit"><option value="">Ganze Immobilie</option>{% for e in einheiten %}
+<option value="{{ e.id }}"{% if form.get('wohneinheit', '')|string == e.id|string %} selected{% endif %}>{{ e.bezeichnung }}{% if e.archiviert_am %} (archiviert){% endif %}</option>{% endfor %}</select>
+{% if not bearbeiten %}<label for="datei">Datei (optional, PDF, JPEG oder PNG, höchstens 10 MB)</label>
+<input id="datei" name="datei" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">
+{% endif %}<div class="formular-aktionen"><button id="beleg-speichern" type="submit">{{ icon('save') }}Speichern</button></div>
+</form>
+{% endif %}
+{% if bearbeiten and beleg %}
+<section id="dateien">
+<h2>Dateien</h2>
+{% if dateien %}<ul>{% for d in dateien %}
+<li><a class="beleg-datei" href="{{ url_for('main.beleg_datei_abrufen', id=d.id) }}">{{ d.dateiname }}</a> <span class="klein">({{ d.groesse_bytes | groesse }}, {{ d.hochgeladen_am[:10] | datum }})</span></li>{% endfor %}</ul>
+{% else %}<p>Noch keine Dateien hinterlegt.</p>{% endif %}
+{% if not immobilie.archiviert_am %}
+{% if datei_fehler %}<div id="datei-fehler" class="fehler" role="alert">{{ datei_fehler }}</div>{% endif %}
+<form id="datei-upload-form" method="post" action="{{ url_for('main.beleg_datei_hochladen', id=beleg.id) }}" enctype="multipart/form-data" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="datei">Datei (PDF, JPEG oder PNG, höchstens 10 MB)</label>
+<input id="datei" name="datei" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">
+<div class="formular-aktionen"><button id="datei-hochladen" type="submit">Hochladen</button></div>
+</form>
+{% endif %}
+</section>
+{% endif %}
+<p><a href="{{ url_for('main.beleg_liste', id=immobilie.id, jahr=form.get('abrechnungsjahr') or none) }}">Zurück zur Belegliste</a></p>
+{% endblock %}

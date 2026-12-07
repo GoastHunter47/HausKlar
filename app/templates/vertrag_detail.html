@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}Mietvertrag {{ v.nachname }}{% endblock %}
+{% block content %}
+<h1>Mietvertrag</h1>
+<dl class="details" id="vertrag-details">
+<dt>Mieter</dt><dd>{{ v.vorname }} {{ v.nachname }}</dd>
+<dt>E-Mail</dt><dd>{{ v.email or '–' }}</dd>
+<dt>Telefon</dt><dd>{{ v.telefon or '–' }}</dd>
+<dt>Wohneinheit</dt><dd>{{ v.einheit }} ({{ v.wohnflaeche | area }})</dd>
+<dt>Beginn</dt><dd>{{ v.beginn | datum }}</dd>
+<dt>Ende</dt><dd>{{ (v.ende | datum) if v.ende else 'unbefristet' }}</dd>
+<dt>Kaltmiete</dt><dd>{{ v.kaltmiete_cent | eur }}</dd>
+<dt>Nebenkostenvorauszahlung</dt><dd>{{ aktuell | eur }}</dd>
+<dt>Personenzahl</dt><dd>{{ v.personen }}</dd>
+</dl>
+<h2>Vorauszahlungen</h2>
+<div class="table-wrap"><table id="vorauszahlungen">
+<thead><tr><th>Gültig ab</th><th>Betrag</th><th>Grundlage</th><th></th></tr></thead>
+<tbody><tr><td data-label="Gültig ab">{{ v.beginn | datum }}</td><td class="betrag" data-label="Betrag">{{ v.nk_vorauszahlung_cent | eur }}</td><td data-label="Grundlage">Anfangswert</td><td></td></tr>{% for a in aenderungen %}
+<tr><td data-label="Gültig ab">{{ a.gueltig_ab | datum }}</td><td class="betrag" data-label="Betrag">{{ a.betrag_cent | eur }}</td>
+<td data-label="Grundlage">{% if a.grundlage_jahr %}Abrechnung {{ a.grundlage_jahr }}{% else %}–{% endif %}</td>
+<td>{% if not archiviert and a.gueltig_ab >= erster_naechster %}<a class="vorauszahlung-bearbeiten" href="{{ url_for('main.vorauszahlung_bearbeiten', id=a.id) }}">Bearbeiten</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% if not archiviert %}<p><a id="vorauszahlung-neu" class="button" href="{{ url_for('main.vorauszahlung_neu', id=v.id) }}">{{ icon('plus') }}Neue Vorauszahlung</a></p>{% endif %}
+{% if not v.einheit_archiviert_am and not v.immobilie_archiviert_am %}<p><a id="vertrag-bearbeiten" class="button" href="{{ url_for('main.vertrag_bearbeiten', id=v.id) }}">Vertrag bearbeiten</a></p>{% endif %}
+<p><a id="mietkonto-link" href="{{ url_for('main.vertrag_konto', id=v.id) }}">Mietkonto</a></p>
+<p><a id="zur-immobilie" href="{{ url_for('main.immobilie_detail', id=v.immobilie_id) }}">Zur Immobilie {{ v.immobilie }}</a></p>
+{% endblock %}

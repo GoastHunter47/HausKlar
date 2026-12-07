@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}Nebenkostenabrechnung {{ jahr }} {{ vertrag.nachname }}{% endblock %}
+{% block content %}
+<h1 id="einzelabrechnung-titel">Nebenkostenabrechnung {{ jahr }}</h1>
+{% include '_abrechnung_status.html' %}
+<p><a id="pruefung-link" href="{{ url_for('main.abrechnung_pruefung', id=immobilie.id, jahr=jahr) }}">{{ pruefung.kurz }}</a></p>
+{% if a.fehler is not none %}
+{% include '_abrechnung_fehler.html' %}
+{% else %}
+{% if schaetzungen %}<section id="abrechnung-schaetzung" class="hinweis"><h2>Geschätzte Zählerstände</h2>
+<ul>{% for s in schaetzungen %}<li>{{ schaetzung_zeile(s) }}</li>{% endfor %}</ul></section>
+{% endif %}
+<dl class="details" id="abrechnung-kopf">
+<dt>Immobilie</dt><dd>{{ immobilie.bezeichnung }}, {{ immobilie.strasse }}, {{ immobilie.plz }} {{ immobilie.ort }}</dd>
+<dt>Mieter</dt><dd>{{ v.vorname }} {{ v.nachname }}</dd>
+<dt>Einheit</dt><dd>{{ v.einheit }}</dd>
+<dt>Zeitraum</dt><dd>{{ v.von | datum }} – {{ v.bis | datum }}</dd>
+<dt>Tage</dt><dd>{{ v.tage }} von {{ a.jahrestage }}</dd>
+<dt>Personen</dt><dd>{{ v.personen }}</dd>
+</dl>
+{% if v.positionen %}
+<div class="table-wrap"><table id="kostenaufstellung">
+<thead><tr><th>Kostenart</th><th>Gesamtkosten</th><th>Schlüssel</th><th>Anteil</th><th>Betrag</th></tr></thead>
+<tbody>{% for p in v.positionen %}
+<tr><td data-label="Kostenart">{{ p.name }}</td><td class="betrag" data-label="Gesamtkosten">{{ p.gesamt_cent | eur }}</td>
+<td data-label="Schlüssel">{{ p.schluessel_name or schluessel_namen[p.schluessel] }}</td><td data-label="Anteil">{{ p.anteil_text or '–' }}{% if p.erlaeuterung %}<br><span class="klein">{{ p.erlaeuterung }}</span>{% endif %}</td>
+<td class="betrag" data-label="Betrag">{{ p.betrag_cent | eur }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p id="keine-kosten">Für {{ jahr }} sind keine umlagefähigen Kosten erfasst.</p>{% endif %}
+<p>Summe Kostenanteil: <strong id="summe-anteil">{{ v.anteil_cent | eur }}</strong></p>
+<p>Summe Vorauszahlungen (Soll): <strong id="summe-vorauszahlungen">{{ v.vorauszahlung_cent | eur }}</strong></p>
+<p>Gezahlte Vorauszahlungen (Ist): <strong id="summe-vorauszahlungen-ist">{% if v.get('vorauszahlung_ist_cent') is none %}–{% else %}{{ v.vorauszahlung_ist_cent | eur }}{% endif %}</strong></p>
+{% if (v.get('fehlbetrag_cent') or 0) > 0 %}<p class="hinweis" id="vorauszahlung-fehlt-hinweis">Es fehlen Vorauszahlungen in Höhe von {{ v.fehlbetrag_cent | eur }}.</p>{% endif %}
+<p>Ergebnis: <strong id="ergebnis" class="betrag">{{ ergebnis_text(v.saldo_cent, ': ') }}</strong></p>
+{% if vorschlag is not none %}
+<section id="vorauszahlung-vorschlag">
+<h2>Neue Vorauszahlung</h2>
+<p>Vorschlag neue monatliche Vorauszahlung: <strong class="betrag">{{ vorschlag | eur }}</strong></p>
+<p class="klein">Derzeit gültige Vorauszahlung: <span id="vorauszahlung-aktuell" class="betrag">{{ aktuell | eur }}</span></p>
+{% if not va_archiviert %}<p><a id="vorauszahlung-anpassen" class="button" href="{{ url_for('main.vorauszahlung_neu', id=vertrag.id, betrag=va_betrag, grundlage_jahr=jahr) }}#va_betrag">Vorauszahlung anpassen</a></p>{% endif %}
+</section>
+{% endif %}
+{% endif %}
+{% if v and not vermieter_vorhanden %}<p class="hinweis" id="vermieterdaten-fehlen">Für ein Anschreiben im PDF fehlen die Vermieterdaten.{% if aktueller_benutzer['ist_admin'] %} <a href="{{ url_for('auth.vermieter_seite') }}">Vermieterdaten erfassen</a>{% endif %}</p>{% endif %}
+{% if v %}<p class="pdf-knoepfe"><a id="pdf-herunterladen" class="button pdf-link" href="{{ url_for('main.vertrag_abrechnung_pdf', id=vertrag.id, jahr=jahr) }}">{{ icon('download') }}PDF herunterladen</a>
+<a id="pdf-mit-belegen" class="button pdf-link" href="{{ url_for('main.vertrag_abrechnung_pdf', id=vertrag.id, jahr=jahr, belege=1) }}" data-kodiert>{{ icon('file-text') }}PDF mit Belegen</a></p>{% endif %}
+<p><a id="zur-uebersicht" href="{{ url_for('main.abrechnung_uebersicht', id=immobilie.id, jahr=jahr) }}">Zurück zur Übersicht</a></p>
+{% endblock %}

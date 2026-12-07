@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Vermieterdaten{% endblock %}
+{% block content %}
+<h1>Vermieterdaten</h1>
+<p class="klein">Diese Angaben erscheinen im Anschreiben der Nebenkostenabrechnung (PDF). Im Text kann der Platzhalter {jahr} verwendet werden; Leerzeilen trennen Absätze.</p>
+{% include '_fehler.html' %}
+<form method="post" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="vm_name">Name</label><input id="vm_name" name="vm_name" value="{{ form.get('vm_name', '') }}" autocomplete="off" required>
+<label for="vm_strasse">Straße</label><input id="vm_strasse" name="vm_strasse" value="{{ form.get('vm_strasse', '') }}" required>
+<label for="vm_plz">PLZ</label><input id="vm_plz" name="vm_plz" inputmode="numeric" value="{{ form.get('vm_plz', '') }}" required>
+<label for="vm_ort">Ort</label><input id="vm_ort" name="vm_ort" value="{{ form.get('vm_ort', '') }}" required>
+<label for="vm_telefon">Telefon (optional)</label><input id="vm_telefon" name="vm_telefon" value="{{ form.get('vm_telefon', '') }}">
+<label for="vm_email">E-Mail (optional)</label><input id="vm_email" name="vm_email" value="{{ form.get('vm_email', '') }}">
+<label for="vm_kontoinhaber">Kontoinhaber</label><input id="vm_kontoinhaber" name="vm_kontoinhaber" value="{{ form.get('vm_kontoinhaber', '') }}" required>
+<label for="vm_iban">IBAN</label><input id="vm_iban" name="vm_iban" value="{{ form.get('vm_iban', '') }}" required>
+<label for="vm_bank">Bank (optional)</label><input id="vm_bank" name="vm_bank" value="{{ form.get('vm_bank', '') }}">
+<label for="vm_zahlungsfrist">Zahlungsfrist in Tagen</label><input id="vm_zahlungsfrist" name="vm_zahlungsfrist" inputmode="numeric" value="{{ form.get('vm_zahlungsfrist', '') }}" required>
+<label for="vm_anschreiben">Standard-Anschreibentext</label><textarea id="vm_anschreiben" name="vm_anschreiben" rows="8">{{ form.get('vm_anschreiben', '') }}</textarea>
+<button id="vermieter-speichern" type="submit">{{ icon('save') }}Speichern</button>
+</form>
+{% endblock %}

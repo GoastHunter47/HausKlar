@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block title %}Ablesung bearbeiten{% endblock %}
+{% block content %}
+<h1 id="zaehler-titel">Ablesung bearbeiten: {{ art_name(zaehler.art) }} {{ zaehler.nummer }}</h1>
+<p><a href="{{ url_for('main.zaehler_detail', id=zaehler.id) }}">Zurück zu den Ablesungen</a></p>
+{% if archiviert %}<p class="hinweis" id="archiv-hinweis">Die Wohneinheit oder Immobilie ist archiviert; Ablesungen sind schreibgeschützt.</p>
+{% else %}{% with action='' %}{% include '_ablesung_form.html' %}{% endwith %}{% endif %}
+{% endblock %}

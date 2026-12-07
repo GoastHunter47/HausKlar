@@ -1,0 +1,8 @@
+{% if fehler %}<div id="ablesung-fehler" class="fehler" role="alert">{{ fehler }}</div>{% endif %}
+<form method="post" action="{{ action }}" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="ablesung_datum">Datum</label><input type="date" id="ablesung_datum" name="ablesung_datum" value="{{ form.get('ablesung_datum', '') }}" required>
+<label for="ablesung_stand">Zählerstand</label><input id="ablesung_stand" name="ablesung_stand" inputmode="decimal" value="{{ form.get('ablesung_stand', '') }}" required>
+<label for="ablesung_notiz">Notiz (optional)</label><input id="ablesung_notiz" name="ablesung_notiz" maxlength="500" value="{{ form.get('ablesung_notiz', '') }}">
+<button id="ablesung-speichern" type="submit">{{ icon('save') }}Speichern</button>
+</form>

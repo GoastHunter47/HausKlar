@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Passwort zurücksetzen{% endblock %}
+{% block content %}
+<h1>Passwort zurücksetzen: {{ user['benutzername'] }}</h1>
+{% include '_fehler.html' %}
+<form method="post" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="passwort">Neues Passwort (mindestens 10 Zeichen)</label><input id="passwort" name="passwort" type="password" autocomplete="new-password" required>
+<label for="passwort_wiederholung">Passwort wiederholen</label><input id="passwort_wiederholung" name="passwort_wiederholung" type="password" autocomplete="new-password" required>
+<button id="passwort-speichern" type="submit">Passwort zurücksetzen</button>
+</form>
+{% endblock %}

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+{% set modus_schalter %}<button id="modus-schalter" type="button" aria-label="Darstellung: Automatisch" title="Darstellung: Automatisch">{{ icon('monitor') }}{{ icon('sun') }}{{ icon('moon') }}</button>{% endset %}<title>{% block title %}{% endblock %} – HausKlar</title>
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='marke/hausklar-symbol.svg') }}">
+<script src="{{ url_for('static', filename='modus.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
+<body>
+<header><a id="kopf-link" class="marke" href="{{ url_for('main.index') }}"><img id="kopf-logo" src="{{ url_for('static', filename='marke/hausklar-symbol.svg') }}" alt="" width="32" height="32"><span id="kopf-marke">Haus<span class="klar">Klar</span></span></a>
+{% if aktueller_benutzer %}<nav id="hauptnavigation" aria-label="Hauptnavigation">
+<a href="{{ url_for('main.index') }}">{{ icon('home') }}Immobilien</a>
+<a href="{{ url_for('main.mieter_liste') }}">{{ icon('users') }}Mieter</a>
+<a id="nav-offene-posten" href="{{ url_for('main.offene_posten') }}">{{ icon('euro') }}Offene Posten</a>
+{% if aktueller_benutzer['ist_admin'] %}<a href="{{ url_for('auth.benutzer_liste') }}">{{ icon('shield') }}Benutzer</a>
+<a id="nav-vermieter" href="{{ url_for('auth.vermieter_seite') }}">{{ icon('landmark') }}Vermieterdaten</a>{% endif %}</nav>
+<div class="konto">{{ icon('user') }}<span id="angemeldet">{{ aktueller_benutzer['benutzername'] }}</span>
+<a id="passwort-aendern" href="{{ url_for('auth.konto_passwort') }}" title="Passwort ändern">{{ icon('key') }}<span class="link-text">Passwort ändern</span></a>
+<form class="inline" method="post" action="{{ url_for('auth.abmelden') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button id="abmelden" type="submit">{{ icon('log-out') }}Abmelden</button></form>{{ modus_schalter }}</div>{% else %}<div class="konto">{{ modus_schalter }}</div>{% endif %}</header>
+<main>{% if auth_seite %}<div id="auth-seite"><div class="auth-karte"><img id="anmelde-logo" src="{{ url_for('static', filename='marke/hausklar-logo-hell.svg') }}" alt="HausKlar" width="1200" height="360">{% endif %}{% for kategorie, text in get_flashed_messages(with_categories=true) %}<p {% if kategorie == 'bestaetigung' %}id="bestaetigung-meldung" {% endif %}class="{{ 'fehler' if kategorie == 'fehler' else 'hinweis' }}" role="status">{{ text }}</p>{% endfor %}{% block content %}{% endblock %}{% if auth_seite %}</div></div>{% endif %}</main>
+</body></html>

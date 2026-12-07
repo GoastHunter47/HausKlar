@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Wohneinheit bearbeiten' if bearbeiten else 'Neue Wohneinheit' }}{% endblock %}
+{% block content %}
+<h1>{{ 'Wohneinheit bearbeiten' if bearbeiten else 'Neue Wohneinheit' }}</h1>
+<p>Immobilie: <a href="{{ url_for('main.immobilie_detail', id=immobilie.id) }}">{{ immobilie.bezeichnung }}</a></p>
+{% if bearbeiten and einheit.archiviert_am %}
+{% with obj=einheit, gruende={}, kann_reaktivieren=not immobilie.archiviert_am, reaktivieren_url=url_for('main.einheit_reaktivieren', id=einheit.id) %}{% include '_archiv_status.html' %}{% endwith %}
+{% elif bearbeiten and immobilie.archiviert_am %}
+<p class="hinweis" id="archiv-hinweis">Die Immobilie ist archiviert; ihre Wohneinheiten sind schreibgeschützt.</p>
+{% else %}
+{% include '_fehler.html' %}
+<form method="post" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="einheit_bezeichnung">Bezeichnung</label><input id="einheit_bezeichnung" name="einheit_bezeichnung" value="{{ form.get('einheit_bezeichnung', '') }}" required>
+<label for="lage">Lage (optional)</label><input id="lage" name="lage" value="{{ form.get('lage', '') }}">
+<label for="wohnflaeche">Wohnfläche in m²</label><input id="wohnflaeche" name="wohnflaeche" inputmode="decimal" value="{{ form.get('wohnflaeche', '') }}" required>
+<label for="mea">Miteigentumsanteil (MEA, optional)</label><input id="mea" name="mea" inputmode="decimal" value="{{ form.get('mea', '') }}">
+<button id="einheit-speichern" type="submit">{{ icon('save') }}Speichern</button>
+</form>
+{% if bearbeiten %}<p><a id="einheit-archivieren" href="{{ url_for('main.einheit_archivieren', id=einheit.id) }}">Wohneinheit archivieren</a></p>{% endif %}
+{% endif %}
+{% endblock %}

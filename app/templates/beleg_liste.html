@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}Belege {{ immobilie.bezeichnung }} {{ jahr }}{% endblock %}
+{% block content %}
+<h1 id="belege-titel">Belege und Kosten: {{ immobilie.bezeichnung }} {{ jahr }}</h1>
+<p><a href="{{ url_for('main.immobilie_detail', id=immobilie.id) }}">Zurück zur Immobilie</a></p>
+<p id="jahr-auswahl">Jahr: {% for j in jahre %}{% if j == jahr %}<strong>{{ j }}</strong>{% else %}<a href="{{ url_for('main.beleg_liste', id=immobilie.id, jahr=j) }}">{{ j }}</a>{% endif %} {% endfor %}</p>
+{% if immobilie.archiviert_am %}<p class="hinweis" id="archiv-hinweis">Die Immobilie ist archiviert; ihre Belege sind schreibgeschützt.</p>
+{% else %}<p><a id="neuer-beleg" class="button" href="{{ url_for('main.beleg_neu', id=immobilie.id) }}">{{ icon('plus') }}Neuer Beleg</a></p>{% endif %}
+{% if belege %}
+<div class="table-wrap"><table id="belege">
+<thead><tr><th>Datum</th><th>Kostenart</th><th>Lieferant / Beschreibung</th><th>Einheit</th><th>Betrag</th><th></th></tr></thead>
+<tbody>{% for b in belege %}
+<tr{% if not umlagefaehig[b.kostenart] %} class="nicht-umlagefaehig"{% endif %}>
+<td data-label="Datum">{{ b.datum | datum }}</td>
+<td data-label="Kostenart">{{ kostenarten.get(b.kostenart, b.kostenart) }}{% if not umlagefaehig[b.kostenart] %} <span class="archiv-marke">nicht umlagefähig</span>{% endif %}</td>
+<td data-label="Lieferant">{{ b.lieferant }}{% if b.beschreibung %}<br><small>{{ b.beschreibung }}</small>{% endif %}<br><span class="datei-anzahl klein">{{ 'Keine Datei' if b.dateien == 0 else ('1 Datei' if b.dateien == 1 else b.dateien ~ ' Dateien') }}</span></td>
+<td data-label="Einheit">{{ b.einheit or 'Ganze Immobilie' }}</td>
+<td data-label="Betrag">{{ b.betrag_cent | eur }}</td>
+<td>{% if not immobilie.archiviert_am %}<a class="beleg-bearbeiten" href="{{ url_for('main.beleg_bearbeiten', id=b.id) }}">Bearbeiten</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+<h2>Summen</h2>
+<div class="table-wrap"><table id="summen">
+<thead><tr><th>Kostenart</th><th>Summe</th></tr></thead>
+<tbody>{% for key, name, cent in summen %}<tr><td data-label="Kostenart">{{ name }}</td><td data-label="Summe">{{ cent | eur }}</td></tr>{% endfor %}</tbody></table></div>
+<p>Summe umlagefähig: <strong id="summe-umlagefaehig">{{ summe_umlage | eur }}</strong></p>
+<p>Summe nicht umlagefähig: <strong id="summe-nicht-umlagefaehig">{{ summe_nicht | eur }}</strong></p>
+{% else %}<p>Noch keine Belege für {{ jahr }} erfasst.</p>{% endif %}
+{% endblock %}
