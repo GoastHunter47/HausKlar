@@ -1,8 +1,47 @@
-# immobilienverwaltung
+<p align="center">
+  <img src="app/static/marke/hausklar-logo-hell.svg" alt="HausKlar">
+</p>
 
-immobilienverwaltung – Webanwendung mit Flask, SQLite und Docker Compose.
 
-Dieses Repository enthält einen eigenständig installierbaren Anwendungsstand.
+<p align="center"></p>
+
+HausKlar ist eine selbst gehostete Webanwendung für private Vermieterinnen und Vermieter
+sowie kleine Hausverwaltungen. Sie bündelt alles, was für die Verwaltung vermieteter
+Wohnungen und die jährliche Betriebskostenabrechnung gebraucht wird, an einem Ort:
+übersichtlich, im eigenen Netzwerk und ohne Cloud-Abo.
+
+## Wofür ist HausKlar gedacht?
+
+Wer ein paar Wohnungen oder Häuser vermietet, kennt das: Verträge in Ordnern,
+Zählerstände auf Zetteln, Belege im Schuhkarton und einmal im Jahr eine mühsame
+Nebenkostenabrechnung in einer Tabellenkalkulation. HausKlar ersetzt das durch eine
+strukturierte Datenbasis, aus der die Abrechnung nachvollziehbar entsteht.
+
+## Funktionen
+
+- **Immobilien und Einheiten:** Objekte mit Wohnungen bzw. Einheiten anlegen, auch
+  Wohnungseigentum (WEG) mit Miteigentumsanteilen; optional mit eigenem Icon je Immobilie.
+- **Mieter und Verträge:** Mietverhältnisse mit Laufzeiten, Mieterwechseln und
+  Vorauszahlungen verwalten.
+- **Mietkonto und offene Posten:** Zahlungen erfassen und sehen, was offen ist.
+- **Belege:** Kostenbelege erfassen und die Originaldatei (z. B. PDF oder Foto) anhängen.
+- **Zähler und Ablesungen:** Verbrauchszähler führen, Ablesungen erfassen, Zählertausch
+  berücksichtigen.
+- **Umlageschlüssel:** gängige Schlüssel (Fläche, Personen, Einheiten, Verbrauch,
+  Miteigentumsanteile) sowie eigene Schlüssel.
+- **Nebenkostenabrechnung:** Gesamt- und Einzelabrechnungen je Mietpartei mit
+  Plausibilitätsprüfung, PDF-Ausgabe, Festschreiben und Archivierung abgeschlossener Jahre.
+- **Mehrere Benutzer:** Anmeldung mit eigener Benutzerverwaltung.
+- **Bedienung:** responsives Layout für Desktop und Smartphone, heller und dunkler Modus.
+
+> **Hinweis:** HausKlar unterstützt bei der Erstellung von Abrechnungen, ersetzt aber
+> keine Rechts- oder Steuerberatung. Abrechnungen vor dem Versand bitte prüfen.
+
+## Technik
+
+Flask (Python), SQLite und Docker Compose. Alle Daten (Datenbank, Belege, Icons) liegen
+lokal im Ordner `data/`; nichts wird an Dritte übertragen.
+
 Voraussetzungen: Linux-VM, Git, Python 3 und Docker Engine mit Compose-Plugin.
 
 ## Installation

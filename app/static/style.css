@@ -283,4 +283,7 @@ details.jahr .table-wrap{padding:0 .4rem .4rem}
 #aktionsleiste a,#aktionsleiste a:visited{color:var(--farbe-sekundaer);border-color:var(--farbe-sekundaer)}
 #aktionsleiste a:hover,#aktionsleiste a:focus-visible,#aktionsleiste a:active{background:var(--sekundaer-hover-bg);color:var(--farbe-sekundaer)}
 #aktionsleiste a .icon{color:var(--farbe-sekundaer)}
-#fusszeile{text-align:center;font-size:.8rem;color:var(--text-leise);padding:.75rem 1rem 1rem;background:var(--flaeche)}
+:root{--fussleiste-hoehe:30px}
+body{padding-bottom:calc(var(--fussleiste-hoehe) + env(safe-area-inset-bottom,0px))}
+#fusszeile{position:fixed;left:0;right:0;bottom:0;z-index:100;height:calc(var(--fussleiste-hoehe) + env(safe-area-inset-bottom,0px));padding:0 1rem env(safe-area-inset-bottom,0px);display:flex;align-items:center;justify-content:center;text-align:center;font-size:.8rem;line-height:1;white-space:nowrap;overflow:hidden;color:var(--text-leise);background:var(--flaeche);border-top:1px solid var(--rand)}
+@media print{#fusszeile{display:none}body{padding-bottom:0}}

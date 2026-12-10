@@ -10,7 +10,7 @@ CSS = (Path(app_paket.__file__).parent / 'static' / 'style.css').read_text(encod
 
 def test_version_aus_datei():
     inhalt = VERSION_DATEI.read_text(encoding='utf-8').strip()
-    assert re.fullmatch(r'\d+\.\d+\.\d+', inhalt) and inhalt == '1.15.0'
+    assert re.fullmatch(r'\d+\.\d+\.\d+', inhalt) and inhalt == '1.15.5'
     assert lese_version() == inhalt
 
 
@@ -20,7 +20,7 @@ def test_version_fehlt_zeigt_unbekannt(tmp_path, monkeypatch):
 
 
 def test_fusszeile_auf_anmeldung_einrichtung_und_innenseite(app, client, anon):
-    muster = r'<footer id="fusszeile"><span id="fusszeile-version">HausKlar 1\.15\.0</span></footer>'
+    muster = r'<footer id="fusszeile"><span id="fusszeile-version">HausKlar 1\.15\.5</span></footer>'
     assert re.search(muster, anon.get('/anmelden').get_data(as_text=True))
     assert re.search(muster, client.get('/').get_data(as_text=True))
     frisch = create_app({'DATABASE': str(Path(app.config['DATABASE']).parent / 'neu' / 'x.db'),
