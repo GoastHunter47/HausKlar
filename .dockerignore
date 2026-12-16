@@ -71,6 +71,7 @@
 !app/templates/vertrag_detail.html
 !app/templates/vertrag_form.html
 !app/templates/vorauszahlung_form.html
+!app/templates/zaehler_bearbeiten.html
 !app/templates/zaehler_detail.html
 !app/templates/zaehler_liste.html
 !app/templates/zahlung_bearbeiten.html

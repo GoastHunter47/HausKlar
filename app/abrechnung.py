@@ -109,6 +109,10 @@ def fmt(wert):
     return text.rstrip('0').rstrip(',') if ',' in text else text
 
 
+def fmt_anzahl(wert):
+    return str(int(wert)) if wert == int(wert) else fmt(wert)
+
+
 def fmt_verbrauch(wert):
     text = f'{Decimal(wert).quantize(Decimal("0.001")):,.3f}'.replace(',', '\0').replace('.', ',').replace('\0', '.')
     return text.rstrip('0').rstrip(',')
@@ -291,7 +295,7 @@ def _pruefe_verbrauch(jahr, einheiten, vs, zaehler, arten, namen, schaetzungen):
 
 
 def berechne(jahr, einheiten, vertraege, belege, schluessel, kostenarten, zaehler=(), verbrauchsanteil=None,
-             nk_aenderungen=None, eigene=None):
+             nk_aenderungen=None, eigene=None, gesamtwerte=None):
     """Verteilt die umlagefähigen Belege des Jahres auf die Verträge.
 
     einheiten: Dicts mit id, bezeichnung, wohnflaeche, mea, archiviert_am (nur Einheiten, die nicht vor dem
@@ -301,13 +305,15 @@ def berechne(jahr, einheiten, vertraege, belege, schluessel, kostenarten, zaehle
     zaehler: Zähler mit Ablesungen (siehe _pruefe_verbrauch); verbrauchsanteil: Kostenart -> 0..100 (Standard 70).
     nk_aenderungen: Vertrags-ID -> Paare (Gültig-ab, Betrag in Cent) datierter Vorauszahlungsänderungen.
     eigene: Schlüsselwert 'eigen-<id>' -> {'name', 'beschreibung', 'anteile': {Einheiten-ID: Anteil}}; fehlende Anteile zählen 0.
+    gesamtwerte: gepflegte Gesamtwerte des Hauses {'mea', 'wohnflaeche', 'einheiten'}; fehlende oder leere Werte
+    ersetzt die Summe über die erfassten Einheiten.
     Liefert ein Dict mit 'fehler' (Liste; 'fehler_art' 'mea': Einheitenbezeichnungen, 'verbrauch' und 'individuell': Meldungszeilen)
     oder dem Ergebnis.
     """
     with localcontext() as ctx:
         ctx.prec = 40
         return _berechne(jahr, einheiten, vertraege, belege, schluessel, kostenarten, zaehler, verbrauchsanteil or {},
-                        nk_aenderungen or {}, eigene or {})
+                        nk_aenderungen or {}, eigene or {}, gesamtwerte or {})
 
 
 def _zugewiesen(beleg, v):
@@ -316,7 +322,8 @@ def _zugewiesen(beleg, v):
             and (not v['ende'] or beleg['datum'] <= v['ende']))
 
 
-def _berechne(jahr, einheiten, vertraege, belege, schluessel, kostenarten, zaehler, anteile, nk_aenderungen, eigene):
+def _berechne(jahr, einheiten, vertraege, belege, schluessel, kostenarten, zaehler, anteile, nk_aenderungen, eigene,
+             gesamtwerte=None):
     jahrestage = _tage(date(jahr, 1, 1), date(jahr, 12, 31))
     einheit_ids = {e['id'] for e in einheiten}
     namen = dict(kostenarten)
@@ -360,8 +367,15 @@ def _berechne(jahr, einheiten, vertraege, belege, schluessel, kostenarten, zaehl
         if meldungen:
             return {'fehler': meldungen, 'fehler_art': 'verbrauch'}
 
-    summe_flaeche = sum(Decimal(str(e['wohnflaeche'])) for e in einheiten)
-    summe_mea = sum(Decimal(str(e['mea'] or 0)) for e in einheiten)
+    gesamtwerte = gesamtwerte or {}
+
+    def gesamt_oder(name, summe):
+        wert = gesamtwerte.get(name)
+        return Decimal(str(wert)) if wert else summe
+
+    summe_flaeche = gesamt_oder('wohnflaeche', sum(Decimal(str(e['wohnflaeche'])) for e in einheiten))
+    summe_mea = gesamt_oder('mea', sum(Decimal(str(e['mea'] or 0)) for e in einheiten))
+    anzahl_einheiten = gesamt_oder('einheiten', Decimal(len(einheiten)))
     personentage = sum(v['personen'] * v['tage'] for v in vs)
     by_id = {e['id']: e for e in einheiten}
     eigene_summe = {k: sum((Decimal(str(e['anteile'].get(i, 0))) for i in by_id), Decimal(0))
@@ -379,7 +393,7 @@ def _berechne(jahr, einheiten, vertraege, belege, schluessel, kostenarten, zaehl
         if schl in eigene:
             return fmt(eigene_summe[schl]), fmt(Decimal(str(eigene[schl]['anteile'].get(v['wohneinheit_id'], 0)))), 'Anteile'
         if schl == 'einheiten':
-            return str(len(einheiten)), '1', 'Einheiten'
+            return fmt_anzahl(anzahl_einheiten), '1', 'Einheiten'
         if schl == 'mea':
             return fmt(summe_mea), fmt(e['mea'] or 0), '%'
         return fmt2(summe_flaeche), fmt2(e['wohnflaeche']), 'm²'
@@ -432,7 +446,7 @@ def _berechne(jahr, einheiten, vertraege, belege, schluessel, kostenarten, zaehl
                         text.append(f'{eigene[schl]["name"]}: {fmt(a)} von {fmt(summe)} Anteilen, {tage_text}')
                 else:
                     if schl == 'einheiten':
-                        anteil, basis = Decimal(1) / len(einheiten), f'1 von {len(einheiten)} Einheiten'
+                        anteil, basis = 1 / anzahl_einheiten, f'1 von {fmt_anzahl(anzahl_einheiten)} Einheiten'
                     elif schl == 'mea':
                         anteil = Decimal(str(e['mea'])) / summe_mea
                         basis = f'{fmt(e["mea"])} von {fmt(summe_mea)} MEA'

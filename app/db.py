@@ -204,8 +204,9 @@ def migrate_vorgaenger(db):
 
 def migrate_weg_mea(db):
     """Ergänzt immobilie.gesamt_wohnflaeche und rechnet MEA auf Gesamt-MEA 100 um; idempotent."""
-    if 'gesamt_wohnflaeche' not in {r[1] for r in db.execute('PRAGMA table_info(immobilie)')}:
-        db.execute('ALTER TABLE immobilie ADD COLUMN gesamt_wohnflaeche REAL')
+    if 'gesamt_wohnflaeche' in {r[1] for r in db.execute('PRAGMA table_info(immobilie)')}:
+        return
+    db.execute('ALTER TABLE immobilie ADD COLUMN gesamt_wohnflaeche REAL')
     db.execute('UPDATE wohneinheit SET mea = ROUND(mea * 100.0 / '
                '(SELECT gesamt_mea FROM immobilie WHERE id = wohneinheit.immobilie_id), 4) '
                'WHERE mea IS NOT NULL AND immobilie_id IN '
@@ -227,6 +228,12 @@ CREATE TABLE zaehler_neu(
     standort TEXT,
     pruefziffer TEXT
 )'''
+
+
+def migrate_gesamtwerte(db):
+    """Ergänzt immobilie.gesamt_wohneinheiten (optional); idempotent, bestehende Daten bleiben unverändert."""
+    if 'gesamt_wohneinheiten' not in {r[1] for r in db.execute('PRAGMA table_info(immobilie)')}:
+        db.execute('ALTER TABLE immobilie ADD COLUMN gesamt_wohneinheiten INTEGER')
 
 
 def migrate_zaehler(db):
@@ -270,6 +277,7 @@ def init_schema(path):
         migrate_verbrauchsanteil(db)
         migrate_vorgaenger(db)
         migrate_weg_mea(db)
+        migrate_gesamtwerte(db)
         migrate_zaehler(db)
 
 

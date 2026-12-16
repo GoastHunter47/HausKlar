@@ -97,9 +97,9 @@ def test_rechenweg_liste_entfernt(client):
     assert 'id="rechenweg"' not in html and 'Rechenweg' not in html and 'id="abrechnung-kosten"' in html
 
 
-def test_kostentabelle_volle_breite_und_fusszeile_im_fluss():
+def test_kostentabelle_volle_breite_und_fusszeile_fixiert():
     from tests.test_fussleiste_14c import CSS, regel
     assert re.search(r'main:has\(#abrechnung-kosten\)\{max-width:80rem', CSS)
     r = regel('#fusszeile')
-    assert 'fixed' not in r and 'sticky' not in r
+    assert 'position:fixed' in r and 'sticky' not in r
     assert GUELTIG['vm_iban'] == IBAN

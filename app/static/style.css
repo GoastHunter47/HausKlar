@@ -284,8 +284,9 @@ details.jahr .table-wrap{padding:0 .4rem .4rem}
 #aktionsleiste a:hover,#aktionsleiste a:focus-visible,#aktionsleiste a:active{background:var(--sekundaer-hover-bg);color:var(--farbe-sekundaer)}
 #aktionsleiste a .icon{color:var(--farbe-sekundaer)}
 :root{--fussleiste-hoehe:30px}
-#fusszeile{display:flex;align-items:center;justify-content:center;min-height:var(--fussleiste-hoehe);margin-top:1rem;padding:.5rem 1rem calc(.5rem + env(safe-area-inset-bottom,0px));text-align:center;font-size:.8rem;line-height:1.2;color:var(--text-leise);background:var(--flaeche);border-top:1px solid var(--rand)}
-@media print{#fusszeile{display:none}}
+#fusszeile{position:fixed;bottom:0;left:0;right:0;width:100%;box-sizing:border-box;z-index:50;display:flex;align-items:center;justify-content:center;min-height:var(--fussleiste-hoehe);margin:0;padding:.5rem 1rem calc(.5rem + env(safe-area-inset-bottom,0px));text-align:center;font-size:.8rem;line-height:1.2;color:var(--text-leise);background:var(--flaeche);border-top:1px solid var(--rand)}
+body{padding-bottom:calc(var(--fussleiste-hoehe) + 2.5rem + env(safe-area-inset-bottom,0px))}
+@media print{#fusszeile{display:none}body{padding-bottom:0}}
 .anteil-feld[hidden],.anteil-leer[hidden]{display:none}
 .anteil-feld input{width:4.5rem}
 
@@ -332,3 +333,10 @@ details.jahr .table-wrap{padding:0 .4rem .4rem}
 .abrechnung-breit{width:100%;max-width:none}
 .table-wrap.abrechnung-breit{overflow-x:auto}
 #abrechnung-kosten{width:100%}
+
+/* 15i: Zählertabelle in voller Breite, Aktionsspalte ohne Umbruch */
+@media (min-width:481px){
+ main:has(#zaehler-liste){max-width:80rem}
+}
+#zaehler-liste td:last-child{white-space:nowrap}
+#zaehler-liste .zaehler-bearbeiten{margin-left:.75rem}

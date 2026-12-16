@@ -89,10 +89,10 @@ def test_cent_speicherung(client, app):
         assert db.execute('SELECT kaltmiete_cent, nk_vorauszahlung_cent FROM mietvertrag').fetchone() == (52050, 14050)
 
 
-def test_immobilie_ohne_weg_ignoriert_mea(client, app):
+def test_immobilie_ohne_weg_speichert_gesamt_mea(client, app):
     iid = make_immobilie(client, gesamt_mea='500')
     with sqlite3.connect(app.config['DATABASE']) as db:
-        assert db.execute('SELECT ist_weg, gesamt_mea FROM immobilie WHERE id=?', (iid,)).fetchone() == (0, None)
+        assert db.execute('SELECT ist_weg, gesamt_mea FROM immobilie WHERE id=?', (iid,)).fetchone() == (0, 500.0)
 
 
 @pytest.mark.parametrize('felder', [{'bezeichnung': ''}, {'strasse': ' '}, {'plz': ''}, {'ort': ''},

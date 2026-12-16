@@ -19,11 +19,11 @@ def _anteil_cent(betrag, zaehler, nenner):
 
 
 def anteile_je_einheit(beleg, einheiten, art_umlagefaehig, schluessel, eigene=None, gesamt_wohnflaeche=None,
-                       ist_weg=False):
+                       ist_weg=False, gesamt_einheiten=None):
     """Anzeigetexte je Einheiten-ID für einen Beleg.
 
     einheiten: nicht archivierte Einheiten (id, wohnflaeche, mea); schluessel: gültiger Schlüssel der Kostenart;
-    eigene: 'eigen-<id>' -> {'anteile': {Einheit-ID: Wert}}; gesamt_wohnflaeche: nur bei WEG als Nenner.
+    eigene: 'eigen-<id>' -> {'anteile': {Einheit-ID: Wert}}; gesamt_wohnflaeche und gesamt_einheiten: gepflegte Gesamtwerte als Nenner.
     """
     if not art_umlagefaehig:
         return {e['id']: NICHT_UMLAGEFAEHIG for e in einheiten}
@@ -37,7 +37,7 @@ def anteile_je_einheit(beleg, einheiten, art_umlagefaehig, schluessel, eigene=No
     if schluessel == 'individuell':
         cents = {e['id']: betrag if e['id'] == beleg['wohneinheit_id'] else 0 for e in einheiten}
     elif schluessel == 'einheiten':
-        cents = {e['id']: _anteil_cent(betrag, 1, len(einheiten)) for e in einheiten}
+        cents = {e['id']: _anteil_cent(betrag, 1, gesamt_einheiten or len(einheiten)) for e in einheiten}
     elif schluessel == 'mea':
         cents = {e['id']: _anteil_cent(betrag, e['mea'] or 0, 100) for e in einheiten}
     elif eigene and schluessel in eigene:
@@ -45,7 +45,7 @@ def anteile_je_einheit(beleg, einheiten, art_umlagefaehig, schluessel, eigene=No
         summe = sum((Decimal(str(werte.get(e['id'], 0))) for e in einheiten), Decimal(0))
         cents = {e['id']: _anteil_cent(betrag, werte.get(e['id'], 0), summe) for e in einheiten}
     else:
-        nenner = (gesamt_wohnflaeche if ist_weg and gesamt_wohnflaeche
+        nenner = (gesamt_wohnflaeche if gesamt_wohnflaeche
                   else sum((Decimal(str(e['wohnflaeche'])) for e in einheiten), Decimal(0)))
         cents = {e['id']: _anteil_cent(betrag, e['wohnflaeche'], nenner) for e in einheiten}
     return {i: format_eur(c) for i, c in cents.items()}

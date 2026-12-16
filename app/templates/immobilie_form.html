@@ -13,8 +13,9 @@
 <label for="plz">PLZ</label><input id="plz" name="plz" inputmode="numeric" value="{{ form.get('plz', '') }}" required>
 <label for="ort">Ort</label><input id="ort" name="ort" value="{{ form.get('ort', '') }}" required>
 <label class="check"><input type="checkbox" id="weg" name="weg" value="1" {{ 'checked' if form.get('weg') }}> Wohnungseigentümergemeinschaft (WEG)</label>
-<p id="gesamt-mea-fest">Gesamt-MEA: 100 %</p>
-<label for="gesamt_wohnflaeche">Gesamtwohnfläche der WEG (m²)</label><input id="gesamt_wohnflaeche" name="gesamt_wohnflaeche" inputmode="decimal" value="{{ form.get('gesamt_wohnflaeche', '') }}">
+<label for="gesamt_mea">Gesamt-MEA des Hauses</label><input id="gesamt_mea" name="gesamt_mea" inputmode="decimal" placeholder="bei WEG 100" value="{{ form.get('gesamt_mea', '') }}">
+<label for="gesamt_wohnflaeche">Gesamtwohnfläche des Hauses (m²)</label><input id="gesamt_wohnflaeche" name="gesamt_wohnflaeche" inputmode="decimal" value="{{ form.get('gesamt_wohnflaeche', '') }}">
+<label for="gesamt_wohneinheiten">Wohneinheiten im Haus</label><input id="gesamt_wohneinheiten" name="gesamt_wohneinheiten" inputmode="numeric" value="{{ form.get('gesamt_wohneinheiten', '') }}">
 <label for="icon_datei">Icon (PNG, JPG oder WebP, max. 2 MB)</label>
 {% if bearbeiten and icon_version %}<p class="icon-vorschau"><img id="icon-vorschau" src="{{ url_for('main.immobilie_icon', id=immobilie.id, v=icon_version) }}" alt="Aktuelles Icon" width="48" height="48">
 <label class="check"><input type="checkbox" id="icon_entfernen" name="icon_entfernen" value="1"> Icon entfernen</label></p>{% endif %}

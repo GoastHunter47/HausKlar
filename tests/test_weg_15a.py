@@ -26,13 +26,13 @@ def test_weg_speichert_fest_100_und_zeigt_angaben(client, app):
     html = client.get(f'/immobilien/{iid}').get_data(as_text=True)
     assert 'Gesamt-MEA: 100 %' in html and 'Gesamtwohnfläche: 480,50 m²' in html
     form = client.get(f'/immobilien/{iid}/bearbeiten').get_data(as_text=True)
-    assert 'id="gesamt_mea"' not in form and 'Gesamt-MEA: 100 %' in form
+    assert 'id="gesamt_mea"' in form and 'Gesamt-MEA des Hauses' in form
     assert 'id="gesamt_wohnflaeche"' in form and 'required' not in re.search(r'<input id="gesamt_wohnflaeche"[^>]*>', form).group(0)
 
 
 def test_nicht_weg_ohne_flaeche_moeglich(client, app):
     make_immobilie(client, gesamt_wohnflaeche='99')
-    assert zeile(app, 'SELECT ist_weg, gesamt_mea, gesamt_wohnflaeche FROM immobilie') == [(0, None, None)]
+    assert zeile(app, 'SELECT ist_weg, gesamt_mea, gesamt_wohnflaeche FROM immobilie') == [(0, None, 99.0)]
 
 
 @pytest.mark.parametrize('wert,ok', [('0', True), ('100', True), ('25,5', True), ('-1', False),

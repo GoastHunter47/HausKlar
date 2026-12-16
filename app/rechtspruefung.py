@@ -218,6 +218,36 @@ def _leerstand(jahr, einheiten, vertraege, ergebnis):
     return _punkt('leerstand', 'info', titel, text, grundlage, liste)
 
 
+def _gesamtwert_klein(jahr, arten, schluessel, einheiten, vertraege, gesamtwerte, namen):
+    """Gelber Hinweis, wenn ein gepflegter Gesamtwert kleiner ist als der Wert eines Mieters."""
+    feld = {'wohnflaeche': ('wohnflaeche', 'Gesamtwohnfläche'), 'mea': ('mea', 'Gesamt-MEA'),
+            'einheiten': (None, 'Wohneinheiten')}
+    nach_id = {e['id']: e for e in einheiten}
+    liste = []
+    for a in arten:
+        schl = schluessel.get(a, abrechnung.STANDARD_SCHLUESSEL)
+        if schl not in feld:
+            continue
+        gesamt = gesamtwerte.get(schl)
+        if not gesamt:
+            continue
+        spalte, name = feld[schl]
+        for v in vertraege:
+            e = nach_id.get(v['wohneinheit_id'])
+            if e is None or not abrechnung.vertrag_zeitraum(v['beginn'], v['ende'], jahr):
+                continue
+            wert = e[spalte] or 0 if spalte else 1
+            if gesamt < wert:
+                liste.append(f'{namen[a]}: {name} {abrechnung.fmt(gesamt)} ist kleiner als der Wert von '
+                             f'{e["bezeichnung"]} ({abrechnung.fmt(wert)})')
+    if not liste:
+        return None
+    return _punkt('gesamtwert-klein', 'gelb', 'Gesamtwert kleiner als Wert des Mieters',
+                  'Ein gepflegter Gesamtwert der Immobilie ist kleiner als der Wert eines Mieters; der Anteil '
+                  'läge über 100 %. Bitte die Gesamtwerte der Immobilie prüfen.',
+                  '§ 556a Abs. 1 BGB (Umlagemaßstab)', liste)
+
+
 def _sonstige(summen, namen):
     grundlage = '§ 2 Nr. 17 BetrKV'
     titel = 'Sonstige Betriebskosten'
@@ -275,7 +305,10 @@ def pruefe(jahr, heute, daten):
         _leerstand(jahr, daten['einheiten'], daten['vertraege'], daten['ergebnis']),
         _sonstige(summen, namen),
         _vorjahr(jahr, summen, vorjahr, namen),
+        _gesamtwert_klein(jahr, arten, schluessel, daten['einheiten'], daten['vertraege'],
+                          daten.get('gesamtwerte') or {}, namen),
     ]
+    punkte = [p for p in punkte if p]
     punkte.sort(key=lambda p: STATUS.index(p['status']))
     anzahl = {s: sum(1 for p in punkte if p['status'] == s) for s in STATUS}
     return {'punkte': punkte, 'anzahl': anzahl, 'zusammenfassung': zusammenfassung(anzahl),

@@ -4,7 +4,7 @@
 <h1 id="zaehler-titel">Zähler: {{ einheit.bezeichnung }}</h1>
 <p><a href="{{ url_for('main.immobilie_detail', id=einheit.immobilie_id) }}">Zurück zur Immobilie {{ einheit.immobilie_bezeichnung }}</a></p>
 {% if zaehler %}
-<div class="table-wrap"><table id="zaehler-liste">
+<div class="table-wrap abrechnung-breit"><table id="zaehler-liste" class="abrechnung-breit">
 <thead><tr><th>Kürzel</th><th>Art</th><th>Nummer</th><th>Einheit</th><th>Standort</th><th>Prüfziffer</th><th>Letzte Ablesung</th><th></th></tr></thead>
 <tbody>{% for z in zaehler %}
 <tr><td data-label="Kürzel">{{ kuerzel(z.art) }}</td>
@@ -14,7 +14,7 @@
 <td data-label="Standort">{{ z.standort or '' }}</td>
 <td data-label="Prüfziffer">{{ z.pruefziffer or '' }}</td>
 <td data-label="Letzte Ablesung">{% if z.letzte_datum %}{{ z.letzte_datum | datum }}: {{ z.letzte_stand | stand(z.art, z.einheit) }}{% else %}–{% endif %}</td>
-<td><a class="ablesungen-link" href="{{ url_for('main.zaehler_detail', id=z.id) }}">Ablesungen</a></td></tr>{% endfor %}</tbody></table></div>
+<td><a class="ablesungen-link" href="{{ url_for('main.zaehler_detail', id=z.id) }}">Ablesungen</a>{% if not archiviert %} <a class="zaehler-bearbeiten" href="{{ url_for('main.zaehler_bearbeiten', id=z.id) }}">Bearbeiten</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
 {% else %}<p>Noch keine Zähler erfasst.</p>{% endif %}
 {% if archiviert %}<p class="hinweis" id="archiv-hinweis">Die Wohneinheit oder Immobilie ist archiviert; Zähler sind schreibgeschützt.</p>
 {% else %}

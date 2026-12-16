@@ -64,21 +64,42 @@ def pruefe_immobilie(form):
         if not werte[key]:
             fehler.append(f'{label} ist ein Pflichtfeld.')
     werte['ist_weg'] = 1 if form.get('weg') else 0
-    flaeche = None
-    if werte['ist_weg']:
-        flaeche = parse_decimal(form.get('gesamt_wohnflaeche', ''))
-        if flaeche is None or flaeche <= 0:
-            fehler.append('Bitte die Gesamtwohnfläche der WEG angeben.')
-            flaeche = None
-    werte['gesamt_mea'] = 100 if werte['ist_weg'] else None
+    flaeche = _gesamtwert(form, 'gesamt_wohnflaeche', 'Gesamtwohnfläche des Hauses', fehler)
+    if werte['ist_weg'] and flaeche is None and not any('Gesamtwohnfläche' in f for f in fehler):
+        fehler.append('Bitte die Gesamtwohnfläche der WEG angeben.')
+    mea = _gesamtwert(form, 'gesamt_mea', 'Gesamt-MEA des Hauses', fehler)
+    if mea is None and werte['ist_weg']:
+        mea = Decimal(100)
+    einheiten = None
+    if form.get('gesamt_wohneinheiten', '').strip():
+        einheiten = parse_int(form['gesamt_wohneinheiten'].strip())
+        if einheiten is None or einheiten <= 0:
+            fehler.append('Wohneinheiten im Haus muss eine ganze Zahl größer 0 sein.')
+            einheiten = None
+    werte['gesamt_mea'] = float(mea) if mea is not None else None
     werte['gesamt_wohnflaeche'] = float(flaeche) if flaeche is not None else None
+    werte['gesamt_wohneinheiten'] = einheiten
     return werte, fehler
+
+
+def _gesamtwert(form, feld, name, fehler):
+    """Optionale Dezimalzahl > 0 aus dem Formular; None bei leerer oder ungültiger Eingabe (Fehler wird gemeldet)."""
+    text = form.get(feld, '').strip()
+    if not text:
+        return None
+    wert = parse_decimal(text)
+    if wert is None or wert <= 0:
+        fehler.append(f'{name} muss eine Zahl größer 0 sein.')
+        return None
+    return wert
 
 
 def immobilie_formular(immobilie):
     return {'bezeichnung': immobilie['bezeichnung'], 'strasse': immobilie['strasse'], 'plz': immobilie['plz'],
             'ort': immobilie['ort'], 'weg': '1' if immobilie['ist_weg'] else '',
-            'gesamt_wohnflaeche': input_number(immobilie['gesamt_wohnflaeche'])}
+            'gesamt_wohnflaeche': input_number(immobilie['gesamt_wohnflaeche']),
+            'gesamt_mea': input_number(immobilie['gesamt_mea']),
+            'gesamt_wohneinheiten': input_number(immobilie['gesamt_wohneinheiten'])}
 
 
 @bp.route('/immobilien/neu', methods=['GET', 'POST'])
@@ -94,10 +115,10 @@ def immobilie_neu():
             db = get_db()
             with db:
                 cur = db.execute(
-                    'INSERT INTO immobilie(bezeichnung, strasse, plz, ort, ist_weg, gesamt_mea, gesamt_wohnflaeche) '
-                    'VALUES (?,?,?,?,?,?,?)',
+                    'INSERT INTO immobilie(bezeichnung, strasse, plz, ort, ist_weg, gesamt_mea, gesamt_wohnflaeche, '
+                    'gesamt_wohneinheiten) VALUES (?,?,?,?,?,?,?,?)',
                     (werte['bezeichnung'], werte['strasse'], werte['plz'], werte['ort'], werte['ist_weg'],
-                     werte['gesamt_mea'], werte['gesamt_wohnflaeche']))
+                     werte['gesamt_mea'], werte['gesamt_wohnflaeche'], werte['gesamt_wohneinheiten']))
             if icon_inhalt:
                 immobilien_icons.speichern(current_app.config['ICON_DATEIEN'], cur.lastrowid, icon_inhalt, icon_ext)
             return redirect(url_for('main.immobilie_detail', id=cur.lastrowid))
@@ -122,9 +143,9 @@ def immobilie_bearbeiten(id):
             with db:
                 db.execute(
                     'UPDATE immobilie SET bezeichnung = ?, strasse = ?, plz = ?, ort = ?, ist_weg = ?, '
-                    'gesamt_mea = ?, gesamt_wohnflaeche = ? WHERE id = ?',
+                    'gesamt_mea = ?, gesamt_wohnflaeche = ?, gesamt_wohneinheiten = ? WHERE id = ?',
                     (werte['bezeichnung'], werte['strasse'], werte['plz'], werte['ort'], werte['ist_weg'],
-                     werte['gesamt_mea'], werte['gesamt_wohnflaeche'], id))
+                     werte['gesamt_mea'], werte['gesamt_wohnflaeche'], werte['gesamt_wohneinheiten'], id))
             if icon_inhalt:
                 immobilien_icons.speichern(current_app.config['ICON_DATEIEN'], id, icon_inhalt, icon_ext)
             elif form.get('icon_entfernen'):
@@ -625,7 +646,7 @@ def beleg_liste(id):
         schl = gespeichert.get(b['kostenart'], abrechnung.STANDARD_SCHLUESSEL)
         anteile[b['id']] = beleganteile.anteile_je_einheit(
             b, einheiten, umlagefaehig.get(b['kostenart'], False), schl, eigene,
-            immobilie['gesamt_wohnflaeche'], bool(immobilie['ist_weg']))
+            immobilie['gesamt_wohnflaeche'], bool(immobilie['ist_weg']), immobilie['gesamt_wohneinheiten'])
     return render_template('beleg_liste.html', immobilie=immobilie, jahr=jahr, jahre=sorted(set(jahre) | {aktuell}),
                            belege=belege, einheiten=einheiten, anteile=anteile, kostenarten=namen, umlagefaehig=umlagefaehig,
                            summen=summen_zeilen, summe_umlage=summe_umlage, summe_nicht=summe_nicht)
@@ -1048,6 +1069,11 @@ def abrechnungsjahr():
     return jahr if jahr is not None and 2000 <= jahr <= 2100 else date.today().year - 1
 
 
+def gesamtwerte_der(immobilie):
+    return {'mea': 100 if immobilie['ist_weg'] and not immobilie['gesamt_mea'] else immobilie['gesamt_mea'],
+            'wohnflaeche': immobilie['gesamt_wohnflaeche'], 'einheiten': immobilie['gesamt_wohneinheiten']}
+
+
 def berechne_abrechnung(immobilie, jahr):
     db = get_db()
     einheiten = [dict(r) for r in db.execute(
@@ -1077,7 +1103,7 @@ def berechne_abrechnung(immobilie, jahr):
     ergebnis = abrechnung.berechne(jahr, einheiten, vertraege, belege, schluessel,
                                    arten, zaehler,
                                    gespeicherte_anteile(immobilie['id']), aenderungen,
-                                   eigene_schluessel(immobilie['id']))
+                                   eigene_schluessel(immobilie['id']), gesamtwerte_der(immobilie))
     if ergebnis['fehler'] is None:
         for v in ergebnis['vertraege']:
             zahlungen = [dict(r) for r in db.execute(
@@ -1190,7 +1216,7 @@ def pruefung_ergebnis(immobilie, jahr):
         verbrauchsanteile=gespeicherte_anteile(immobilie['id']),
         beschreibungen=umlage_beschreibung.beschreibungen(db), eigene=eigene_schluessel(immobilie['id']),
         schluessel_namen=SCHLUESSEL_NAMEN, kostenarten=umlage_arten(immobilie['id']),
-        vermieter=vermieter_daten.lade())
+        vermieter=vermieter_daten.lade(), gesamtwerte=gesamtwerte_der(immobilie))
     return rechtspruefung.pruefe(jahr, konto_heute(), daten)
 
 
@@ -1490,6 +1516,42 @@ def zaehler_tausch(id):
                    (neu, datum, startstand, 'Einbau'))
     flash('Zähler getauscht.')
     return redirect(url_for('main.zaehler_detail', id=neu))
+
+
+@bp.route('/zaehler/<int:id>/bearbeiten', methods=['GET', 'POST'])
+def zaehler_bearbeiten(id):
+    zaehler = lade_zaehler(id)
+    archiviert = ist_archiviert(zaehler)
+    form, fehler = {'zaehler_art': zaehler['art'], 'zaehler_einheit': zaehler['einheit'] or '',
+                    'zaehler_nummer': zaehler['nummer'], 'zaehler_standort': zaehler['standort'] or '',
+                    'zaehler_pruefziffer': zaehler['pruefziffer'] or ''}, None
+    if request.method == 'POST':
+        if archiviert:
+            abort(409)
+        form = request.form
+        art = form.get('zaehler_art', '')
+        nummer = form.get('zaehler_nummer', '').strip()
+        if art not in zaehlerkatalog.ZAEHLERARTEN:
+            fehler = 'Bitte eine gültige Zählerart wählen.'
+        elif not nummer:
+            fehler = 'Die Zählernummer ist ein Pflichtfeld.'
+        elif len(nummer) > 50:
+            fehler = 'Die Zählernummer darf höchstens 50 Zeichen lang sein.'
+        if not fehler:
+            zeinheit, standort, pruefziffer, fehler = zaehlerkatalog.pruefe_zaehlerfelder(
+                art, form.get('zaehler_einheit'), form.get('zaehler_standort'), form.get('zaehler_pruefziffer'))
+        if not fehler:
+            db = get_db()
+            with db:
+                db.execute('UPDATE zaehler SET art = ?, nummer = ?, einheit = ?, standort = ?, pruefziffer = ? '
+                           'WHERE id = ?', (art, nummer, zeinheit, standort, pruefziffer, id))
+            flash('Zähler gespeichert.')
+            return redirect(url_for('main.zaehler_liste', id=zaehler['wohneinheit_id']))
+    return render_template('zaehler_bearbeiten.html', zaehler=zaehler, form=form, fehler=fehler,
+                           arten=zaehlerkatalog.ZAEHLERARTEN, einheiten=zaehlerkatalog.EINHEITEN,
+                           kuerzel=zaehlerkatalog.art_kuerzel,
+                           max_standort=zaehlerkatalog.MAX_STANDORT, max_pruefziffer=zaehlerkatalog.MAX_PRUEFZIFFER,
+                           archiviert=archiviert), 400 if fehler else 200
 
 
 @bp.route('/zaehlerstaende/<int:id>/bearbeiten', methods=['GET', 'POST'])
