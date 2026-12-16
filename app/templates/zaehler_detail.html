@@ -2,7 +2,8 @@
 {% block title %}{{ art_name(zaehler.art) }} {{ zaehler.nummer }}{% endblock %}
 {% block content %}
 <h1 id="zaehler-titel">{{ art_name(zaehler.art) }} {{ zaehler.nummer }}</h1>
-<p><a href="{{ url_for('main.zaehler_liste', id=zaehler.wohneinheit_id) }}">Zurück zu den Zählern ({{ zaehler.einheit }})</a></p>
+{% if zaehler.standort or zaehler.pruefziffer %}<p id="zaehler-merkmale">{% if zaehler.standort %}Standort: {{ zaehler.standort }}{% endif %}{% if zaehler.standort and zaehler.pruefziffer %} · {% endif %}{% if zaehler.pruefziffer %}Prüfziffer / HK-Bewertung: {{ zaehler.pruefziffer }}{% endif %}</p>{% endif %}
+<p><a href="{{ url_for('main.zaehler_liste', id=zaehler.wohneinheit_id) }}">Zurück zu den Zählern ({{ zaehler.einheit_bezeichnung }})</a></p>
 {% if nachfolger or vorgaenger %}<div id="zaehler-status" class="hinweis">
 {% if nachfolger %}<p>Ausgebaut am {{ ausbau | datum }}, ersetzt durch <a href="{{ url_for('main.zaehler_detail', id=nachfolger.id) }}">{{ nachfolger.nummer }}</a></p>{% endif %}
 {% if vorgaenger %}<p>Eingebaut am {{ einbau | datum }}, ersetzt <a href="{{ url_for('main.zaehler_detail', id=vorgaenger.id) }}">{{ vorgaenger.nummer }}</a></p>{% endif %}
@@ -12,8 +13,8 @@
 <thead><tr><th>Datum</th><th>Stand</th><th>Verbrauch</th><th>Notiz</th><th></th></tr></thead>
 <tbody>{% for a in ablesungen %}
 <tr><td data-label="Datum">{{ a.row.datum | datum }}</td>
-<td data-label="Stand">{{ a.row.stand_milli | stand(zaehler.art) }}</td>
-<td class="verbrauch" data-label="Verbrauch">{% if a.verbrauch is not none %}{{ a.verbrauch | stand(zaehler.art) }}{% endif %}</td>
+<td data-label="Stand">{{ a.row.stand_milli | stand(zaehler.art, zaehler.einheit) }}</td>
+<td class="verbrauch" data-label="Verbrauch">{% if a.verbrauch is not none %}{{ a.verbrauch | stand(zaehler.art, zaehler.einheit) }}{% endif %}</td>
 <td data-label="Notiz">{{ a.row.notiz or '' }}</td>
 <td>{% if not archiviert %}<a class="ablesung-bearbeiten" href="{{ url_for('main.ablesung_bearbeiten', id=a.row.id) }}">Bearbeiten</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
 {% else %}<p>Noch keine Ablesungen erfasst.</p>{% endif %}
@@ -28,6 +29,9 @@
 <label for="tausch_datum">Datum des Tauschs</label><input type="date" id="tausch_datum" name="tausch_datum" value="{{ tausch_form.get('tausch_datum', '') }}" required>
 <label for="tausch_endstand">Endstand alter Zähler</label><input id="tausch_endstand" name="tausch_endstand" inputmode="decimal" value="{{ tausch_form.get('tausch_endstand', '') }}" required>
 <label for="tausch_nummer">Nummer neuer Zähler</label><input id="tausch_nummer" name="tausch_nummer" maxlength="50" value="{{ tausch_form.get('tausch_nummer', '') }}" required>
+<label for="tausch_einheit">Einheit</label><select id="tausch_einheit" name="tausch_einheit">{% for key in zulaessig[zaehler.art] %}<option value="{{ key }}"{% if tausch_form.get('tausch_einheit', zaehler.einheit or zulaessig[zaehler.art][0]) == key %} selected{% endif %}>{{ einheiten[key] }}</option>{% endfor %}</select>
+<label for="tausch_standort">Standort</label><input id="tausch_standort" name="tausch_standort" maxlength="{{ max_standort }}" value="{{ tausch_form.get('tausch_standort', zaehler.standort or '') }}">
+<label for="tausch_pruefziffer">Prüfziffer / HK-Bewertung</label><input id="tausch_pruefziffer" name="tausch_pruefziffer" maxlength="{{ max_pruefziffer }}" value="{{ tausch_form.get('tausch_pruefziffer', zaehler.pruefziffer or '') }}">
 <label for="tausch_startstand">Startstand neuer Zähler</label><input id="tausch_startstand" name="tausch_startstand" inputmode="decimal" value="{{ tausch_form.get('tausch_startstand', '') }}" required>
 <button id="tausch-speichern" type="submit">Zähler tauschen</button>
 </form>

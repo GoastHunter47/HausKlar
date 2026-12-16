@@ -6,10 +6,10 @@ from datetime import datetime, date
 from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, send_file,
                    url_for)
 
-from . import abrechnung, auth, belege_anhang, dateien, immobilien_icons, mietkonto, pdf, rechtspruefung, umlage_beschreibung, vermieter as vermieter_daten
+from . import abrechnung, anschreiben, auth, beleganteile, belege_anhang, dateien, immobilien_icons, mietkonto, pdf, rechtspruefung, umlage_beschreibung, vermieter as vermieter_daten
 from . import zaehler as zaehlerkatalog
 from .db import get_db
-from .kosten import KOSTENARTEN, KOSTENART_NAMEN, UMLAGEFAEHIG
+from .kosten import EIGEN_NAME_MAX as KOSTENART_NAME_MAX, kostenarten_der_immobilie
 from . import formatting
 from .formatting import format_eur as eur, input_cents, input_number, parse_cents, parse_date, parse_decimal, parse_int
 
@@ -64,19 +64,21 @@ def pruefe_immobilie(form):
         if not werte[key]:
             fehler.append(f'{label} ist ein Pflichtfeld.')
     werte['ist_weg'] = 1 if form.get('weg') else 0
-    mea = None
-    if werte['ist_weg'] and form.get('gesamt_mea', '').strip():
-        mea = parse_decimal(form['gesamt_mea'])
-        if mea is None or mea < 0:
-            fehler.append('Die Gesamt-MEA muss eine Zahl von mindestens 0 sein.')
-    werte['gesamt_mea'] = float(mea) if mea is not None else None
+    flaeche = None
+    if werte['ist_weg']:
+        flaeche = parse_decimal(form.get('gesamt_wohnflaeche', ''))
+        if flaeche is None or flaeche <= 0:
+            fehler.append('Bitte die Gesamtwohnfläche der WEG angeben.')
+            flaeche = None
+    werte['gesamt_mea'] = 100 if werte['ist_weg'] else None
+    werte['gesamt_wohnflaeche'] = float(flaeche) if flaeche is not None else None
     return werte, fehler
 
 
 def immobilie_formular(immobilie):
     return {'bezeichnung': immobilie['bezeichnung'], 'strasse': immobilie['strasse'], 'plz': immobilie['plz'],
             'ort': immobilie['ort'], 'weg': '1' if immobilie['ist_weg'] else '',
-            'gesamt_mea': input_number(immobilie['gesamt_mea'])}
+            'gesamt_wohnflaeche': input_number(immobilie['gesamt_wohnflaeche'])}
 
 
 @bp.route('/immobilien/neu', methods=['GET', 'POST'])
@@ -92,9 +94,10 @@ def immobilie_neu():
             db = get_db()
             with db:
                 cur = db.execute(
-                    'INSERT INTO immobilie(bezeichnung, strasse, plz, ort, ist_weg, gesamt_mea) VALUES (?,?,?,?,?,?)',
+                    'INSERT INTO immobilie(bezeichnung, strasse, plz, ort, ist_weg, gesamt_mea, gesamt_wohnflaeche) '
+                    'VALUES (?,?,?,?,?,?,?)',
                     (werte['bezeichnung'], werte['strasse'], werte['plz'], werte['ort'], werte['ist_weg'],
-                     werte['gesamt_mea']))
+                     werte['gesamt_mea'], werte['gesamt_wohnflaeche']))
             if icon_inhalt:
                 immobilien_icons.speichern(current_app.config['ICON_DATEIEN'], cur.lastrowid, icon_inhalt, icon_ext)
             return redirect(url_for('main.immobilie_detail', id=cur.lastrowid))
@@ -119,9 +122,9 @@ def immobilie_bearbeiten(id):
             with db:
                 db.execute(
                     'UPDATE immobilie SET bezeichnung = ?, strasse = ?, plz = ?, ort = ?, ist_weg = ?, '
-                    'gesamt_mea = ? WHERE id = ?',
+                    'gesamt_mea = ?, gesamt_wohnflaeche = ? WHERE id = ?',
                     (werte['bezeichnung'], werte['strasse'], werte['plz'], werte['ort'], werte['ist_weg'],
-                     werte['gesamt_mea'], id))
+                     werte['gesamt_mea'], werte['gesamt_wohnflaeche'], id))
             if icon_inhalt:
                 immobilien_icons.speichern(current_app.config['ICON_DATEIEN'], id, icon_inhalt, icon_ext)
             elif form.get('icon_entfernen'):
@@ -154,8 +157,7 @@ def immobilie_detail(id):
         + ('' if archiv else ' AND w.archiviert_am IS NULL') + ' ORDER BY w.id',
         {'heute': heute(), 'id': id}).fetchall()
     mea_summe = sum(e['mea'] or 0 for e in einheiten if not e['archiviert_am'])
-    ueberschritten = bool(immobilie['ist_weg'] and immobilie['gesamt_mea'] is not None
-                          and mea_summe > immobilie['gesamt_mea'])
+    ueberschritten = bool(immobilie['ist_weg'] and mea_summe > 100)
     return render_template('immobilie_detail.html', immobilie=immobilie, einheiten=einheiten,
                            mea_summe=mea_summe, ueberschritten=ueberschritten, archiv=archiv,
                            gruende=ARCHIV_GRUENDE)
@@ -179,8 +181,8 @@ def pruefe_einheit(form):
     mea = None
     if form.get('mea', '').strip():
         mea = parse_decimal(form['mea'])
-        if mea is None or mea < 0:
-            fehler.append('Der Miteigentumsanteil muss eine Zahl von mindestens 0 sein.')
+        if mea is None or not 0 <= mea <= 100:
+            fehler.append('Der MEA muss zwischen 0 und 100 % liegen.')
     werte = (bezeichnung, lage, float(flaeche) if flaeche is not None else None,
              float(mea) if mea is not None else None)
     return werte, fehler
@@ -524,7 +526,7 @@ def pruefe_beleg(form, immobilie_id, aktuelle_einheit_id=None):
     """Validierung für Anlegen und Bearbeiten; liefert (Werte, Fehler)."""
     fehler = []
     kostenart = form.get('kostenart', '')
-    if kostenart not in KOSTENART_NAMEN:
+    if kostenart not in {k for k, _, _ in kostenarten_der_immobilie(get_db(), immobilie_id)}:
         fehler.append('Bitte eine Kostenart auswählen.')
     jahr = None
     if not form.get('abrechnungsjahr', '').strip():
@@ -553,7 +555,7 @@ def pruefe_beleg(form, immobilie_id, aktuelle_einheit_id=None):
             cent = None
     lieferant = form.get('lieferant', '').strip()
     if not lieferant:
-        fehler.append('Lieferant ist ein Pflichtfeld.')
+        fehler.append('Rechnungssteller ist ein Pflichtfeld.')
     einheit_id = None
     if form.get('wohneinheit', '').strip():
         einheit_id = parse_int(form['wohneinheit'])
@@ -579,7 +581,7 @@ def beleg_formular(immobilie, form, fehler, bearbeiten, beleg=None, datei_fehler
     liste = get_db().execute('SELECT * FROM beleg_datei WHERE beleg_id = ? ORDER BY id',
                              (beleg['id'],)).fetchall() if beleg else []
     return render_template('beleg_form.html', immobilie=immobilie, form=form, fehler=fehler, bearbeiten=bearbeiten,
-                           beleg=beleg, kostenarten=KOSTENARTEN, dateien=liste, datei_fehler=datei_fehler,
+                           beleg=beleg, kostenarten=kostenarten_der_immobilie(get_db(), immobilie['id']), dateien=liste, datei_fehler=datei_fehler,
                            einheiten=einheiten_auswahl(immobilie['id'], einheit_id)), status or (400 if fehler else 200)
 
 
@@ -607,11 +609,25 @@ def beleg_liste(id):
     summen = {}
     for b in belege:
         summen[b['kostenart']] = summen.get(b['kostenart'], 0) + b['betrag_cent']
-    summen_zeilen = [(k, name, summen[k]) for k, name, _ in KOSTENARTEN if k in summen]
-    summe_umlage = sum(c for k, c in summen.items() if UMLAGEFAEHIG.get(k))
-    summe_nicht = sum(c for k, c in summen.items() if not UMLAGEFAEHIG.get(k))
+    arten = kostenarten_der_immobilie(db, id)
+    namen = {k: name for k, name, _ in arten}
+    umlagefaehig = {k: umlage for k, _, umlage in arten}
+    summen_zeilen = [(k, name, summen[k]) for k, name, _ in arten if k in summen]
+    summe_umlage = sum(c for k, c in summen.items() if umlagefaehig.get(k))
+    summe_nicht = sum(c for k, c in summen.items() if not umlagefaehig.get(k))
+    einheiten = [dict(r) for r in db.execute(
+        'SELECT id, bezeichnung, wohnflaeche, mea FROM wohneinheit WHERE immobilie_id = ? AND archiviert_am IS NULL '
+        'ORDER BY id', (id,))]
+    gespeichert = gespeicherte_schluessel(id)
+    eigene = eigene_schluessel(id)
+    anteile = {}
+    for b in belege:
+        schl = gespeichert.get(b['kostenart'], abrechnung.STANDARD_SCHLUESSEL)
+        anteile[b['id']] = beleganteile.anteile_je_einheit(
+            b, einheiten, umlagefaehig.get(b['kostenart'], False), schl, eigene,
+            immobilie['gesamt_wohnflaeche'], bool(immobilie['ist_weg']))
     return render_template('beleg_liste.html', immobilie=immobilie, jahr=jahr, jahre=sorted(set(jahre) | {aktuell}),
-                           belege=belege, kostenarten=KOSTENART_NAMEN, umlagefaehig=UMLAGEFAEHIG,
+                           belege=belege, einheiten=einheiten, anteile=anteile, kostenarten=namen, umlagefaehig=umlagefaehig,
                            summen=summen_zeilen, summe_umlage=summe_umlage, summe_nicht=summe_nicht)
 
 
@@ -732,8 +748,14 @@ def beleg_datei_abrufen(id):
 
 
 SCHLUESSEL_NAMEN = {'wohnflaeche': 'Wohnfläche', 'einheiten': 'Wohneinheiten', 'personen': 'Personen (Personentage)',
-                    'mea': 'MEA', 'verbrauch': 'Verbrauch'}
-UMLAGE_ARTEN = tuple((k, n) for k, n, umlage in KOSTENARTEN if umlage)
+                    'mea': 'MEA', 'verbrauch': 'Verbrauch', 'individuell': 'Individuelle Zuweisung'}
+ANTEIL_ARTEN = ('heizung', 'warmwasser')
+VERBRAUCHSANTEIL_FEHLER = 'Der Verbrauchsanteil muss eine ganze Zahl zwischen 0 und 100 % sein.'
+
+
+def umlage_arten(immobilie_id):
+    """Umlagefähige Kostenarten (Schlüssel, Name): feste, dann die eigenen der Immobilie."""
+    return [(k, n) for k, n, umlage in kostenarten_der_immobilie(get_db(), immobilie_id) if umlage]
 
 
 def erlaubte_schluessel(immobilie):
@@ -884,7 +906,8 @@ def eigener_schluessel_loeschen(id, sid):
     if immobilie['archiviert_am']:
         abort(409)
     db = get_db()
-    genutzt = [KOSTENART_NAMEN.get(r['kostenart'], r['kostenart']) for r in db.execute(
+    namen = {k: n for k, n, _ in kostenarten_der_immobilie(db, id)}
+    genutzt = [namen.get(r['kostenart'], r['kostenart']) for r in db.execute(
         'SELECT kostenart FROM umlageschluessel WHERE immobilie_id = ? AND schluessel = ?',
         (id, f'{EIGEN_PRAEFIX}{sid}'))]
     if genutzt:
@@ -903,8 +926,31 @@ def eigener_schluessel_loeschen(id, sid):
     return redirect(url_for('main.umlageschluessel', id=id))
 
 
+@bp.post('/immobilien/<int:id>/umlageschluessel/kostenarten')
+def kostenart_anlegen(id):
+    immobilie = one_or_404('SELECT * FROM immobilie WHERE id = ?', id)
+    if immobilie['archiviert_am']:
+        abort(409)
+    name = request.form.get('kostenart_name', '').strip()
+    fehler = []
+    if not name:
+        fehler.append('Bitte einen Namen für die Kostenart eingeben.')
+    elif len(name) > KOSTENART_NAME_MAX:
+        fehler.append(f'Der Name der Kostenart darf höchstens {KOSTENART_NAME_MAX} Zeichen lang sein.')
+    elif name.casefold() in {n.casefold() for _, n, _ in kostenarten_der_immobilie(get_db(), id)}:
+        fehler.append('Eine Kostenart mit diesem Namen gibt es bereits.')
+    if fehler:
+        return umlageschluessel(id, fehler)
+    db = get_db()
+    with db:
+        db.execute('INSERT INTO eigene_kostenart(immobilie_id, name, erstellt_am) VALUES (?,?,?)',
+                   (id, name, datetime.now().isoformat(timespec='seconds')))
+    flash('Kostenart angelegt.')
+    return redirect(url_for('main.umlageschluessel', id=id))
+
+
 @bp.route('/immobilien/<int:id>/umlageschluessel', methods=['GET', 'POST'])
-def umlageschluessel(id):
+def umlageschluessel(id, kostenart_fehler=None):
     immobilie = one_or_404('SELECT * FROM immobilie WHERE id = ?', id)
     archiviert = bool(immobilie['archiviert_am'])
     if archiviert and request.method == 'POST':
@@ -914,22 +960,25 @@ def umlageschluessel(id):
     erlaubt += list(eigene)
     aktuell = gespeicherte_schluessel(id)
     anteile = gespeicherte_anteile(id)
-    fehler = []
-    if request.method == 'POST':
+    arten = umlage_arten(id)
+    fehler = list(kostenart_fehler or [])
+    if kostenart_fehler is None and request.method == 'POST':
         neu = {}
-        for art, _ in UMLAGE_ARTEN:
+        for art, _ in arten:
             wert = request.form.get(f'schluessel_{art}')
             if wert is None:
                 continue
             if wert not in erlaubt or (wert == 'verbrauch' and art not in abrechnung.VERBRAUCH_ZAEHLER):
                 fehler.append('Ungültiger Umlageschlüssel.')
                 break
-            anteil = anteile.get(art)
-            if art in ('heizung', 'warmwasser') and request.form.get(f'anteil_{art}') is not None:
-                anteil = parse_int(request.form[f'anteil_{art}'])
-                if anteil not in abrechnung.VERBRAUCHSANTEILE:
-                    fehler.append('Ungültiger Verbrauchsanteil (50, 60 oder 70 %).')
-                    break
+            anteil = None
+            if wert == 'verbrauch' and art in ANTEIL_ARTEN:
+                anteil = anteile.get(art)
+                if request.form.get(f'anteil_{art}') is not None:
+                    anteil = parse_int(request.form[f'anteil_{art}'])
+                    if anteil is None or not 0 <= anteil <= 100:
+                        fehler.append(VERBRAUCHSANTEIL_FEHLER)
+                        break
             neu[art] = (wert, anteil)
         if not fehler:
             db = get_db()
@@ -943,14 +992,15 @@ def umlageschluessel(id):
             return redirect(url_for('main.umlageschluessel', id=id))
         aktuell = {**aktuell, **{k.removeprefix('schluessel_'): v for k, v in request.form.items()
                                  if k.startswith('schluessel_')}}
-        anteile = {**anteile, **{k.removeprefix('anteil_'): parse_int(v) for k, v in request.form.items()
+        anteile = {**anteile, **{k.removeprefix('anteil_'): v.strip() for k, v in request.form.items()
                                  if k.startswith('anteil_')}}
     zeilen, fehlend = eigene_uebersicht(id)
-    return render_template('umlageschluessel.html', immobilie=immobilie, archiviert=archiviert, arten=UMLAGE_ARTEN,
+    return render_template('umlageschluessel.html', immobilie=immobilie, archiviert=archiviert, arten=arten,
                            optionen=[(k, eigene[k]['name'] if k in eigene else SCHLUESSEL_NAMEN[k]) for k in erlaubt],
                            aktuell=aktuell, anteile=anteile, eigene=zeilen, fehlende_anteile=fehlend,
-                           verbrauch_arten=abrechnung.VERBRAUCH_ZAEHLER, anteil_arten=('heizung', 'warmwasser'),
-                           anteil_werte=abrechnung.VERBRAUCHSANTEILE,
+                           verbrauch_arten=abrechnung.VERBRAUCH_ZAEHLER, anteil_arten=ANTEIL_ARTEN,
+                           standard_anteil=abrechnung.STANDARD_VERBRAUCHSANTEIL,
+                           kostenart_name=request.form.get('kostenart_name', ''), max_kostenart=KOSTENART_NAME_MAX,
                            beschreibungen={**umlage_beschreibung.beschreibungen(get_db()),
                                            **{k: e['beschreibung'] for k, e in eigene.items()}},
                            fehler=fehler), 400 if fehler else 200
@@ -1007,23 +1057,25 @@ def berechne_abrechnung(immobilie, jahr):
         'SELECT v.*, m.vorname, m.nachname, w.bezeichnung AS einheit FROM mietvertrag v '
         'JOIN mieter m ON m.id = v.mieter_id JOIN wohneinheit w ON w.id = v.wohneinheit_id '
         'WHERE w.immobilie_id = ? ORDER BY w.id, v.beginn, v.id', (immobilie['id'],))]
+    arten = umlage_arten(immobilie['id'])
+    umlagefaehig = {k for k, _ in arten}
     belege = [dict(r) for r in db.execute(
-        'SELECT kostenart, betrag_cent, wohneinheit_id FROM beleg WHERE immobilie_id = ? AND abrechnungsjahr = ? '
-        'ORDER BY id', (immobilie['id'], jahr)) if UMLAGEFAEHIG.get(r['kostenart'])]
+        'SELECT kostenart, betrag_cent, wohneinheit_id, datum FROM beleg WHERE immobilie_id = ? '
+        'AND abrechnungsjahr = ? ORDER BY id', (immobilie['id'], jahr)) if r['kostenart'] in umlagefaehig]
     schluessel = gespeicherte_schluessel(immobilie['id'])
     if not immobilie['ist_weg']:
         schluessel = {k: ('wohnflaeche' if v == 'mea' else v) for k, v in schluessel.items()}
     ids = [e['id'] for e in einheiten]
     marken = ','.join('?' * len(ids))
     zaehler = [dict(r, staende={}) for r in db.execute(
-        f'SELECT id, wohneinheit_id, art, nummer, vorgaenger_id FROM zaehler WHERE wohneinheit_id IN ({marken}) ORDER BY id', ids)]
+        f'SELECT id, wohneinheit_id, art, nummer, vorgaenger_id, einheit FROM zaehler WHERE wohneinheit_id IN ({marken}) ORDER BY id', ids)]
     nach_id = {z['id']: z for z in zaehler}
     for r in db.execute(f'SELECT zaehler_id, datum, stand_milli FROM zaehlerstand WHERE zaehler_id IN '
                         f'(SELECT id FROM zaehler WHERE wohneinheit_id IN ({marken}))', ids):
         nach_id[r['zaehler_id']]['staende'][r['datum']] = r['stand_milli']
     aenderungen = nk_aenderungen()
     ergebnis = abrechnung.berechne(jahr, einheiten, vertraege, belege, schluessel,
-                                   [(k, n) for k, n, umlage in KOSTENARTEN if umlage], zaehler,
+                                   arten, zaehler,
                                    gespeicherte_anteile(immobilie['id']), aenderungen,
                                    eigene_schluessel(immobilie['id']))
     if ergebnis['fehler'] is None:
@@ -1068,8 +1120,11 @@ def neueste_fassung(immobilie_id, jahr):
 def gleich(a, b):
     """Vergleich ohne 'fehler_art' (reine Anzeigehilfe, in Fassungen vor 4c-2 nicht vorhanden)."""
     def norm(d):
-        return json.dumps({k: v for k, v in d.items() if k != 'fehler_art' and not (k == 'schaetzungen' and not v)},
-                          sort_keys=True)
+        d = {k: v for k, v in d.items() if k != 'fehler_art' and not (k == 'schaetzungen' and not v)}
+        if isinstance(d.get('vertraege'), list):
+            d['vertraege'] = [dict(v, positionen=[{k: x for k, x in p.items() if k not in abrechnung.BEZUG_FELDER}
+                                                  for p in v.get('positionen', [])]) for v in d['vertraege']]
+        return json.dumps(d, sort_keys=True)
     return norm(a) == norm(b)
 
 
@@ -1134,7 +1189,7 @@ def pruefung_ergebnis(immobilie, jahr):
         belege=belege, belege_vorjahr=vorjahr, schluessel=schluessel,
         verbrauchsanteile=gespeicherte_anteile(immobilie['id']),
         beschreibungen=umlage_beschreibung.beschreibungen(db), eigene=eigene_schluessel(immobilie['id']),
-        schluessel_namen=SCHLUESSEL_NAMEN, kostenarten=[(k, n) for k, n, umlage in KOSTENARTEN if umlage],
+        schluessel_namen=SCHLUESSEL_NAMEN, kostenarten=umlage_arten(immobilie['id']),
         vermieter=vermieter_daten.lade())
     return rechtspruefung.pruefe(jahr, konto_heute(), daten)
 
@@ -1209,9 +1264,47 @@ def vertrag_abrechnung(id):
     vorschlag = vorauszahlung_vorschlag(vertrag, ctx['a'], ctx['v'])
     aktuell = aktueller_nk_betrag(vertrag, nk_aenderungen(id).get(id, ()))
     pruefung = pruefung_ergebnis(ctx['immobilie'], ctx['jahr'])
-    return render_template('einzelabrechnung.html', pruefung=pruefung, vorschlag=vorschlag, vermieter_vorhanden=vermieter_daten.lade() is not None, aktuell=aktuell,
+    tabelle = abrechnung.kostentabelle(ctx['v'], SCHLUESSEL_NAMEN, lade_bemerkungen(id, ctx['jahr'])) if ctx['v'] else None
+    tage = abrechnung.mietertage(vertrag['beginn'], vertrag['ende'], ctx['jahr']) if ctx['v'] else None
+    vm = vermieter_daten.lade()
+    brief = anschreiben.anschreiben_daten(ctx['jahr'], ctx['v'], ctx['immobilie'], vm, konto_heute(),
+                                          tabelle['summe_kosten_cent']) if vm and ctx['v'] else None
+    return render_template('einzelabrechnung.html', pruefung=pruefung, tabelle=tabelle, mietertage=tage, brief=brief,
+                           bemerkung_max=BEMERKUNG_MAX, vorschlag=vorschlag, vermieter_vorhanden=vm is not None, aktuell=aktuell,
                            va_archiviert=archiviert, va_betrag=input_cents(vorschlag) if vorschlag is not None else '',
                            **ctx)
+
+
+BEMERKUNG_MAX = 200
+
+
+def lade_bemerkungen(vertrag_id, jahr):
+    return {r['kostenart']: r['text'] for r in get_db().execute(
+        'SELECT kostenart, text FROM abrechnung_bemerkung WHERE vertrag_id = ? AND jahr = ?', (vertrag_id, jahr))}
+
+
+@bp.post('/vertraege/<int:id>/abrechnung/bemerkungen')
+def vertrag_abrechnung_bemerkungen(id):
+    ctx = einzelabrechnung_kontext(id)
+    if ctx['v'] is None or konto_archiviert(lade_vertrag_konto(id)):
+        abort(409)
+    jahr = ctx['jahr']
+    texte = {p['kostenart']: request.form.get(f'bemerkung-{p["kostenart"]}', '').strip() for p in ctx['v']['positionen']
+             if f'bemerkung-{p["kostenart"]}' in request.form}
+    if any(len(t) > BEMERKUNG_MAX for t in texte.values()):
+        abort(400)
+    db = get_db()
+    with db:
+        for art, text in texte.items():
+            if text:
+                db.execute('INSERT INTO abrechnung_bemerkung(vertrag_id, jahr, kostenart, text) VALUES (?, ?, ?, ?) '
+                           'ON CONFLICT(vertrag_id, jahr, kostenart) DO UPDATE SET text = excluded.text',
+                           (id, jahr, art, text))
+            else:
+                db.execute('DELETE FROM abrechnung_bemerkung WHERE vertrag_id = ? AND jahr = ? AND kostenart = ?',
+                           (id, jahr, art))
+    flash('Bemerkungen gespeichert.')
+    return redirect(url_for('main.vertrag_abrechnung', id=id, jahr=jahr))
 
 
 def monatsaufstellung(vertrag, jahr, v):
@@ -1245,6 +1338,8 @@ def vertrag_abrechnung_pdf(id):
     inhalt = pdf.erzeuge(ctx['jahr'], ctx['a'], ctx['v'], ctx['status'], SCHLUESSEL_NAMEN, ergebnis_text,
                           ctx['schaetzungen'], vermieter_daten.lade(), konto_heute(),
                           monatsaufstellung(ctx['vertrag'], ctx['jahr'], ctx['v']), belege, anlagen,
+                          abrechnung.kostentabelle(ctx['v'], SCHLUESSEL_NAMEN, lade_bemerkungen(id, ctx['jahr'])),
+                          abrechnung.mietertage(ctx['vertrag']['beginn'], ctx['vertrag']['ende'], ctx['jahr'])[0],
                           dunkel=request.args.get('modus') == 'dunkel')
     return Response(inhalt, mimetype='application/pdf', headers={
         'Content-Disposition': f'attachment; filename="nebenkostenabrechnung-{ctx["jahr"]}-vertrag-{id}.pdf"',
@@ -1270,7 +1365,7 @@ def lade_zaehler_einheit(id):
 
 def lade_zaehler(id):
     return one_or_404(
-        'SELECT z.*, w.bezeichnung AS einheit, w.archiviert_am AS einheit_archiviert_am, '
+        'SELECT z.*, w.bezeichnung AS einheit_bezeichnung, w.archiviert_am AS einheit_archiviert_am, '
         'i.archiviert_am AS immobilie_archiviert_am FROM zaehler z JOIN wohneinheit w ON w.id = z.wohneinheit_id '
         'JOIN immobilie i ON i.id = w.immobilie_id WHERE z.id = ?', id)
 
@@ -1289,6 +1384,9 @@ def zeige_zaehlerliste(einheit, form=None, fehler=None):
         (einheit['id'],)).fetchall()
     return render_template('zaehler_liste.html', einheit=einheit, zaehler=zaehler, form=form or {}, fehler=fehler,
                            arten=zaehlerkatalog.ZAEHLERARTEN, art_name=zaehlerkatalog.art_name,
+                           einheiten=zaehlerkatalog.EINHEITEN, standard_einheit=zaehlerkatalog.STANDARD_EINHEIT,
+                           kuerzel=zaehlerkatalog.art_kuerzel, einheit_anzeige=zaehlerkatalog.zaehler_einheit,
+                           max_standort=zaehlerkatalog.MAX_STANDORT, max_pruefziffer=zaehlerkatalog.MAX_PRUEFZIFFER,
                            archiviert=ist_archiviert(einheit)), 400 if fehler else 200
 
 
@@ -1308,12 +1406,16 @@ def zaehler_liste(id):
         fehler = 'Die Zählernummer ist ein Pflichtfeld.'
     elif len(nummer) > 50:
         fehler = 'Die Zählernummer darf höchstens 50 Zeichen lang sein.'
+    if not fehler:
+        zeinheit, standort, pruefziffer, fehler = zaehlerkatalog.pruefe_zaehlerfelder(
+            art, request.form.get('zaehler_einheit'), request.form.get('zaehler_standort'),
+            request.form.get('zaehler_pruefziffer'))
     if fehler:
         return zeige_zaehlerliste(einheit, request.form, fehler)
     db = get_db()
     with db:
-        db.execute('INSERT INTO zaehler(wohneinheit_id, art, nummer, angelegt_am) VALUES (?,?,?,?)',
-                   (id, art, nummer, heute()))
+        db.execute('INSERT INTO zaehler(wohneinheit_id, art, nummer, angelegt_am, einheit, standort, pruefziffer) '
+                   'VALUES (?,?,?,?,?,?,?)', (id, art, nummer, heute(), zeinheit, standort, pruefziffer))
     flash('Zähler angelegt.')
     return redirect(url_for('main.zaehler_liste', id=id))
 
@@ -1330,6 +1432,9 @@ def zeige_zaehler(zaehler, form=None, fehler=None, tausch_form=None, tausch_fehl
     return render_template('zaehler_detail.html', zaehler=zaehler, ablesungen=ablesungen, form=form or {},
                            fehler=fehler, art_name=zaehlerkatalog.art_name, archiviert=ist_archiviert(zaehler),
                            nachfolger=nach, vorgaenger=vor, tausch_form=tausch_form or {},
+                           einheiten=zaehlerkatalog.EINHEITEN, zulaessig=zaehlerkatalog.ZULAESSIGE_EINHEITEN,
+                           einheit_anzeige=zaehlerkatalog.zaehler_einheit,
+                           max_standort=zaehlerkatalog.MAX_STANDORT, max_pruefziffer=zaehlerkatalog.MAX_PRUEFZIFFER,
                            tausch_fehler=tausch_fehler,
                            ausbau=rows[-1]['datum'] if nach and rows else None,
                            einbau=rows[0]['datum'] if vor and rows else None), \
@@ -1367,13 +1472,20 @@ def zaehler_tausch(id):
         return zeige_zaehler(zaehler, tausch_form=request.form,
                              tausch_fehler='Der Zähler ist bereits ausgebaut und kann nicht erneut getauscht werden.')
     datum, endstand, nummer, startstand, fehler = zaehlerkatalog.pruefe_tausch(db, zaehler, request.form)
+    if not fehler:
+        zeinheit, standort, pruefziffer, fehler = zaehlerkatalog.pruefe_zaehlerfelder(
+            zaehler['art'], request.form.get('tausch_einheit') or zaehlerkatalog.einheit_schluessel(
+                zaehler['art'], zaehler['einheit']),
+            request.form.get('tausch_standort'), request.form.get('tausch_pruefziffer'))
     if fehler:
         return zeige_zaehler(zaehler, tausch_form=request.form, tausch_fehler=fehler)
     with db:
         db.execute('INSERT INTO zaehlerstand(zaehler_id, datum, stand_milli, notiz) VALUES (?,?,?,?)',
                    (id, datum, endstand, 'Ausbau'))
-        neu = db.execute('INSERT INTO zaehler(wohneinheit_id, art, nummer, angelegt_am, vorgaenger_id) '
-                         'VALUES (?,?,?,?,?)', (zaehler['wohneinheit_id'], zaehler['art'], nummer, heute(), id)).lastrowid
+        neu = db.execute('INSERT INTO zaehler(wohneinheit_id, art, nummer, angelegt_am, vorgaenger_id, einheit, '
+                         'standort, pruefziffer) VALUES (?,?,?,?,?,?,?,?)',
+                         (zaehler['wohneinheit_id'], zaehler['art'], nummer, heute(), id, zeinheit, standort,
+                          pruefziffer)).lastrowid
         db.execute('INSERT INTO zaehlerstand(zaehler_id, datum, stand_milli, notiz) VALUES (?,?,?,?)',
                    (neu, datum, startstand, 'Einbau'))
     flash('Zähler getauscht.')
@@ -1400,7 +1512,8 @@ def ablesung_bearbeiten(id):
             flash('Ablesung gespeichert.')
             return redirect(url_for('main.zaehler_detail', id=zaehler['id']))
     return render_template('ablesung_bearbeiten.html', zaehler=zaehler, form=form, fehler=fehler,
-                           art_name=zaehlerkatalog.art_name, archiviert=archiviert), 400 if fehler else 200
+                           art_name=zaehlerkatalog.art_name, archiviert=archiviert,
+                           einheit_anzeige=zaehlerkatalog.zaehler_einheit), 400 if fehler else 200
 
 
 # Mietkonto: Zahlungen und offene Posten

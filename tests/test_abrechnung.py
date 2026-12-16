@@ -108,7 +108,7 @@ def test_mea_fehler():
 # --- Web ---
 
 def aufbau(client, weg=False):
-    iid = make_immobilie(client, **({'weg': '1', 'gesamt_mea': '100'} if weg else {}))
+    iid = make_immobilie(client, **({'weg': '1', 'gesamt_wohnflaeche': '100'} if weg else {}))
     e1 = make_einheit(client, iid, einheit_bezeichnung='EG', wohnflaeche='60', **({'mea': '60'} if weg else {}))
     make_einheit(client, iid, einheit_bezeichnung='OG', wohnflaeche='40', **({'mea': '40'} if weg else {}))
     r = post(client, f'/einheiten/{e1}/vertraege/neu',
@@ -132,7 +132,7 @@ def test_uebersicht_und_einzelabrechnung(client):
     assert 'Vorläufig (aus aktuellen Daten berechnet)' in html
     vid = sql(client.application, 'SELECT id FROM mietvertrag')[0][0]
     html = client.get(f'/vertraege/{vid}/abrechnung?jahr=2026').get_data(as_text=True)
-    assert 'Guthaben: 600,00 €' in html and '60,00 von 100,00 m², 365/365 Tage' in html
+    assert 'Guthaben: 600,00 €' in html and 'data-label="Gesamtwert">100,00<' in html and 'data-label="Wert Mieter">60,00<' in html and 'data-label="Einheit">m²<' in html
     assert client.get(f'/vertraege/{vid}/abrechnung?jahr=2025').status_code == 404
     assert client.get('/vertraege/999/abrechnung').status_code == 404
     assert client.get('/immobilien/999/abrechnung').status_code == 404

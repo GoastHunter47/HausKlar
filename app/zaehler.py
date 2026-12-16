@@ -5,24 +5,74 @@ from .formatting import format_date, format_number, parse_date, parse_decimal
 
 MAX_STAND = Decimal('9999999999.999')
 
-# Art -> (Anzeigename, Einheit)
+# Art -> (Anzeigename, Kürzel)
 ZAEHLERARTEN = {
-    'kaltwasser': ('Kaltwasser', 'm³'),
-    'warmwasser': ('Warmwasser', 'm³'),
-    'waerme': ('Wärme', 'kWh'),
-    'hkv': ('Heizkostenverteiler', 'Einheiten'),
+    'kaltwasser': ('Kaltwasserzähler (KWZ)', 'KWZ'),
+    'warmwasser': ('Warmwasserzähler (WWZ)', 'WWZ'),
+    'waerme': ('Wärmemengenzähler (WMZ)', 'WMZ'),
+    'hkv': ('Heizkostenverteiler (HKV)', 'HKV'),
+    'gas': ('Gaszähler (GZ)', 'GZ'),
 }
+
+# Einheit (gespeicherter Schlüssel) -> Anzeige
+EINHEITEN = {'m3': 'm³', 'kWh': 'kWh', 'MWh': 'MWh', 'Einheiten': 'Einheiten'}
+
+# Art -> zulässige Einheiten (die erste ist der Standard der Art)
+ZULAESSIGE_EINHEITEN = {
+    'kaltwasser': ('m3',),
+    'warmwasser': ('m3',),
+    'waerme': ('kWh', 'MWh'),
+    'hkv': ('Einheiten',),
+    'gas': ('m3', 'kWh'),
+}
+STANDARD_EINHEIT = {'kaltwasser': 'm3', 'warmwasser': 'm3', 'waerme': 'kWh', 'hkv': 'Einheiten', 'gas': 'm3'}
+
+FEHLER_EINHEIT = 'Die Einheit passt nicht zur Zählerart.'
+MAX_STANDORT = 80
+MAX_PRUEFZIFFER = 40
 
 
 def art_name(art):
     return ZAEHLERARTEN[art][0]
 
 
-def format_stand(milli, art):
+def art_kuerzel(art):
+    return ZAEHLERARTEN[art][1]
+
+
+def einheit_schluessel(art, einheit=None):
+    """Gespeicherte Einheit; NULL/leer bedeutet den Standard der Art."""
+    return einheit or STANDARD_EINHEIT[art]
+
+
+def einheit_anzeige(art, einheit=None):
+    return EINHEITEN[einheit_schluessel(art, einheit)]
+
+
+def zaehler_einheit(zaehler):
+    """Anzeigeeinheit einer Zähler-Zeile (mit Spalten art und einheit)."""
+    return einheit_anzeige(zaehler['art'], zaehler['einheit'])
+
+
+def format_stand(milli, art, einheit=None):
     if milli is None:
         return ''
-    return f'{format_number(Decimal(milli) / 1000, 3)} {ZAEHLERARTEN[art][1]}'
+    return f'{format_number(Decimal(milli) / 1000, 3)} {einheit_anzeige(art, einheit)}'
 
+
+def pruefe_zaehlerfelder(art, einheit, standort, pruefziffer):
+    """Liefert (Einheit, Standort, Prüfziffer, Fehlermeldung oder None); leere Einheit = Standard der Art."""
+    einheit = (einheit or '').strip() or STANDARD_EINHEIT[art]
+    standort = (standort or '').strip()
+    pruefziffer = (pruefziffer or '').strip()
+    fehler = None
+    if einheit not in ZULAESSIGE_EINHEITEN[art]:
+        fehler = FEHLER_EINHEIT
+    elif len(standort) > MAX_STANDORT:
+        fehler = f'Der Standort darf höchstens {MAX_STANDORT} Zeichen lang sein.'
+    elif len(pruefziffer) > MAX_PRUEFZIFFER:
+        fehler = f'Die Prüfziffer darf höchstens {MAX_PRUEFZIFFER} Zeichen lang sein.'
+    return einheit, standort or None, pruefziffer or None, fehler
 
 
 def parse_stand(text):

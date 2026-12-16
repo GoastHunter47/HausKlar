@@ -75,7 +75,7 @@ def test_validierung(app, client):
     fremd = make_einheit(client, anderes)
     r = neu(client, iid, lieferant=' ', betrag='')
     t = r.get_data(as_text=True)
-    assert r.status_code == 400 and 'Lieferant ist ein Pflichtfeld.' in t and 'Betrag ist ein Pflichtfeld.' in t
+    assert r.status_code == 400 and 'Rechnungssteller ist ein Pflichtfeld.' in t and 'Betrag ist ein Pflichtfeld.' in t
     assert 'Der Betrag muss größer als 0 sein.' in neu(client, iid, betrag='0').get_data(as_text=True)
     assert 'Der Betrag muss größer als 0 sein.' in neu(client, iid, betrag='-5').get_data(as_text=True)
     assert neu(client, iid, betrag='abc').status_code == 400

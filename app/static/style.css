@@ -284,6 +284,51 @@ details.jahr .table-wrap{padding:0 .4rem .4rem}
 #aktionsleiste a:hover,#aktionsleiste a:focus-visible,#aktionsleiste a:active{background:var(--sekundaer-hover-bg);color:var(--farbe-sekundaer)}
 #aktionsleiste a .icon{color:var(--farbe-sekundaer)}
 :root{--fussleiste-hoehe:30px}
-body{padding-bottom:calc(var(--fussleiste-hoehe) + env(safe-area-inset-bottom,0px))}
-#fusszeile{position:fixed;left:0;right:0;bottom:0;z-index:100;height:calc(var(--fussleiste-hoehe) + env(safe-area-inset-bottom,0px));padding:0 1rem env(safe-area-inset-bottom,0px);display:flex;align-items:center;justify-content:center;text-align:center;font-size:.8rem;line-height:1;white-space:nowrap;overflow:hidden;color:var(--text-leise);background:var(--flaeche);border-top:1px solid var(--rand)}
-@media print{#fusszeile{display:none}body{padding-bottom:0}}
+#fusszeile{display:flex;align-items:center;justify-content:center;min-height:var(--fussleiste-hoehe);margin-top:1rem;padding:.5rem 1rem calc(.5rem + env(safe-area-inset-bottom,0px));text-align:center;font-size:.8rem;line-height:1.2;color:var(--text-leise);background:var(--flaeche);border-top:1px solid var(--rand)}
+@media print{#fusszeile{display:none}}
+.anteil-feld[hidden],.anteil-leer[hidden]{display:none}
+.anteil-feld input{width:4.5rem}
+
+/* 15d: Belegliste in voller Breite, Beträge ohne Umbruch, auf schmalen Bildschirmen horizontal scrollbar */
+.details dd.volle-zeile{grid-column:1/-1}
+.beleg-tabelle{overflow-x:auto;max-width:100%}
+#belege td.betrag,#belege td.anteil-einheit,#belege th.anteil-kopf{white-space:nowrap}
+@media (min-width:481px){
+ main:has(#belege){max-width:80rem}
+}
+@media (max-width:480px){
+ #belege{display:table;width:max-content;min-width:100%}
+ #belege thead{display:table-header-group;position:static}
+ #belege tbody{display:table-row-group}
+ #belege tr{display:table-row;border:0;border-radius:0;margin:0;padding:0}
+ #belege td{display:table-cell;padding:.5rem .7rem;border-bottom:1px solid var(--rand-hell)}
+ #belege td[data-label]::before{content:none}
+}
+
+#abrechnung-kosten td.betrag,#abrechnung-kosten td[data-label="Einheit"]{white-space:nowrap}
+#abrechnung-kosten input[type=text]{min-width:12rem;width:100%}
+#abrechnung-kosten tfoot th,#abrechnung-kosten tfoot td{font-weight:700}
+#abrechnung-kosten{min-width:56rem}
+@media (max-width:480px){
+ #abrechnung-kosten{display:table}
+ #abrechnung-kosten thead{display:table-header-group;position:static}
+ #abrechnung-kosten tbody{display:table-row-group}
+ #abrechnung-kosten tfoot{display:table-footer-group}
+ #abrechnung-kosten tr{display:table-row;border:0;margin:0;padding:0}
+ #abrechnung-kosten td{display:table-cell;padding:.5rem .7rem;border-bottom:1px solid var(--rand-hell)}
+ #abrechnung-kosten td[data-label]::before{content:none}
+}
+
+/* 15f: Kostentabelle der Abrechnung in voller Breite, Anschreiben-Vorschau */
+@media (min-width:481px){
+ main:has(#abrechnung-kosten){max-width:80rem}
+}
+#abrechnung-kosten input[type=text]{width:100%;min-width:8rem}
+.anschreiben{background:var(--weiss);border-radius:var(--radius);box-shadow:var(--schatten);padding:1rem;margin:1rem 0}
+#anschreiben-uebersicht th{text-align:left;font-weight:400}
+#anschreiben-uebersicht tr.ergebnis-zeile th,#anschreiben-uebersicht tr.ergebnis-zeile td{font-weight:700}
+
+/* 15g: Formular und Container der Kostentabelle in voller Breite */
+.abrechnung-breit{width:100%;max-width:none}
+.table-wrap.abrechnung-breit{overflow-x:auto}
+#abrechnung-kosten{width:100%}

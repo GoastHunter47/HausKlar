@@ -9,7 +9,7 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas as pdfcanvas
 
 from . import dateien, pdf_ebenen
-from .kosten import KOSTENART_NAMEN, UMLAGEFAEHIG
+from .kosten import kostenarten_der_immobilie
 
 MAX_GESAMT_BYTES = 50 * 1024 * 1024
 
@@ -67,7 +67,9 @@ def _bild_seite(inhalt, anlage, name):
 
 def sammle(db, verzeichnis, immobilie_id, einheit_id, einheit_name, jahr):
     """(Zeilen der Belegliste, Seiten je angehängter Anlage); prüft alle Dateien."""
-    arten = [k for k, u in UMLAGEFAEHIG.items() if u]
+    kostenarten = kostenarten_der_immobilie(db, immobilie_id)
+    arten = [k for k, _, u in kostenarten if u]
+    namen = {k: n for k, n, _ in kostenarten}
     rows = db.execute(
         'SELECT b.id AS beleg_id, b.datum, b.kostenart, b.lieferant, b.beschreibung, b.betrag_cent, '
         'b.wohneinheit_id, d.id AS datei_id, d.dateiname, d.speichername, d.mime FROM beleg b '
@@ -76,7 +78,7 @@ def sammle(db, verzeichnis, immobilie_id, einheit_id, einheit_name, jahr):
         'ORDER BY b.datum, b.id, d.id', (immobilie_id, jahr, *arten, einheit_id)).fetchall()
     zeilen, anlagen, summe, nr = [], [], 0, 0
     for r in rows:
-        z = dict(nr=None, datum=r['datum'], kostenart=KOSTENART_NAMEN.get(r['kostenart'], r['kostenart']),
+        z = dict(nr=None, datum=r['datum'], kostenart=namen.get(r['kostenart'], r['kostenart']),
                  text=' – '.join(x for x in (r['lieferant'], r['beschreibung']) if x), betrag_cent=r['betrag_cent'],
                  zuordnung=einheit_name if r['wohneinheit_id'] is not None else 'Immobilie',
                  datei=r['dateiname'], status=OHNE_DATEI)

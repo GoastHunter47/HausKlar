@@ -9,7 +9,9 @@
 !app/VERSION
 !app/__init__.py
 !app/abrechnung.py
+!app/anschreiben.py
 !app/auth.py
+!app/beleganteile.py
 !app/belege_anhang.py
 !app/dateien.py
 !app/db.py
@@ -32,6 +34,7 @@
 !app/static/marke/hausklar-symbol.svg
 !app/static/modus.js
 !app/static/style.css
+!app/static/umlage.js
 !app/templates/_ablesung_form.html
 !app/templates/_abrechnung_fehler.html
 !app/templates/_abrechnung_status.html

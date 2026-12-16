@@ -173,13 +173,14 @@ def test_umlageschluessel_speichern_mit_anteil(client):
     url = f'/immobilien/{iid}/umlageschluessel'
     html = client.get(url).get_data(as_text=True)
     assert 'id="anteil-heizung"' in html and 'id="anteil-warmwasser"' in html and 'id="anteil-wasser"' not in html
-    assert html.count('value="verbrauch"') == 4 and '<option value="70" selected>' in html
+    assert html.count('value="verbrauch"') == 4 and 'id="anteil-heizung" name="anteil_heizung" inputmode="numeric"' in html
+    assert 'value="70"' in html
     r = post(client, url, {'schluessel_heizung': 'verbrauch', 'anteil_heizung': '60', 'schluessel_wasser': 'verbrauch'})
     assert r.status_code == 302
     assert sql(client.application, "SELECT kostenart, schluessel, verbrauchsanteil FROM umlageschluessel "
                                    "ORDER BY kostenart") == [('heizung', 'verbrauch', 60), ('wasser', 'verbrauch', None)]
-    assert '<option value="60" selected>' in client.get(url).get_data(as_text=True)
-    for daten in ({'schluessel_heizung': 'verbrauch', 'anteil_heizung': '80'},
+    assert 'name="anteil_heizung" inputmode="numeric" autocomplete="off" value="60"' in client.get(url).get_data(as_text=True)
+    for daten in ({'schluessel_heizung': 'verbrauch', 'anteil_heizung': '101'},
                   {'schluessel_heizung': 'verbrauch', 'anteil_heizung': ''},
                   {'schluessel_muell': 'verbrauch'}):
         assert post(client, url, daten).status_code == 400
@@ -228,7 +229,8 @@ def test_web_verbrauch_ergebnis_festschreiben_pdf(client):
     html = seite(client, f'/immobilien/{iid}/abrechnung?jahr=2026')
     assert 'Guthaben 70,00 €' in html and 'id="leerstand-anteil">870,00 €' in html  # inkl. Grundsteuer 600/400 and 'Verbrauch (70 %)' in html
     vid = sql(client.application, 'SELECT id FROM mietvertrag')[0][0]
-    assert '600 von 1.200 kWh' in seite(client, f'/vertraege/{vid}/abrechnung?jahr=2026')
+    html = seite(client, f'/vertraege/{vid}/abrechnung?jahr=2026')
+    assert 'data-label="Gesamtwert">1.200<' in html and 'data-label="Wert Mieter">600<' in html and 'data-label="Einheit">kWh<' in html
     assert festschreiben(client, iid).status_code == 302
     pdf = client.get(f'/vertraege/{vid}/abrechnung.pdf?jahr=2026')
     assert pdf.status_code == 200 and pdf.data.startswith(b'%PDF')
@@ -237,4 +239,4 @@ def test_web_verbrauch_ergebnis_festschreiben_pdf(client):
     with sqlite3.connect(client.application.config['DATABASE']) as db:
         db.execute('UPDATE zaehlerstand SET stand_milli = 1500000 WHERE datum = "2026-12-31"')
     html = seite(client, f'/vertraege/{vid}/abrechnung?jahr=2026')
-    assert '600 von 1.200 kWh' in html
+    assert 'data-label="Gesamtwert">1.200<' in html and 'data-label="Wert Mieter">600<' in html

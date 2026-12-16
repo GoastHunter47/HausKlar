@@ -7,7 +7,9 @@ import calendar
 from datetime import date, timedelta
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal, localcontext
 
-SCHLUESSEL = ('wohnflaeche', 'einheiten', 'personen', 'mea', 'verbrauch')
+from .zaehler import EINHEITEN, STANDARD_EINHEIT
+
+SCHLUESSEL = ('wohnflaeche', 'einheiten', 'personen', 'mea', 'verbrauch', 'individuell')
 STANDARD_SCHLUESSEL = 'wohnflaeche'
 
 # Kostenart -> (Zählerarten, Name für Meldungen); der Verbrauchsschlüssel ist nur für diese Kostenarten wählbar
@@ -15,11 +17,12 @@ VERBRAUCH_ZAEHLER = {
     'wasser': (('kaltwasser', 'warmwasser'), 'Wasser'),
     'abwasser': (('kaltwasser', 'warmwasser'), 'Wasser'),
     'warmwasser': (('warmwasser',), 'Warmwasser'),
-    'heizung': (('waerme', 'hkv'), 'Wärme/Heizkostenverteiler'),
+    'heizung': (('waerme', 'hkv', 'gas'), 'Wärme/Heizkostenverteiler'),
 }
 VERBRAUCHSANTEILE = (50, 60, 70)
 STANDARD_VERBRAUCHSANTEIL = 70
-ZAEHLER_EINHEIT = {'kaltwasser': 'm³', 'warmwasser': 'm³', 'waerme': 'kWh', 'hkv': 'Einheiten'}
+BEZUG_FELDER = ('gesamtwert', 'wert_mieter', 'masseinheit')
+ZAEHLER_EINHEIT = {art: EINHEITEN[einheit] for art, einheit in STANDARD_EINHEIT.items()}
 
 
 def runde(wert):
@@ -35,6 +38,29 @@ def vertrag_zeitraum(beginn, ende, jahr):
     von = max(date.fromisoformat(beginn), date(jahr, 1, 1))
     bis = min(date.fromisoformat(ende), date(jahr, 12, 31)) if ende else date(jahr, 12, 31)
     return (von, bis) if von <= bis else None
+
+
+def mietertage(beginn, ende, jahr):
+    """Kalendertage im Jahr, an denen der Vertrag lief (Beginn und Ende einschließlich), und Jahrestage (365/366)."""
+    zeitraum = vertrag_zeitraum(beginn, ende, jahr)
+    return (_tage(*zeitraum) if zeitraum else 0), _tage(date(jahr, 1, 1), date(jahr, 12, 31))
+
+
+def kostentabelle(v, schluessel_namen, bemerkungen=None):
+    """Zeilen der Kostentabelle eines Vertrags (Anzeige und PDF) und die Summen in Cent.
+
+    v: Vertragseintrag der Abrechnung mit 'positionen'. Kosten Mieter = Gesamt × Wert Mieter / Gesamtwert ×
+    Mietertage / Jahrestage (siehe berechne); Individuelle Zuweisung ohne Zeitanteil. Ältere festgeschriebene
+    Fassungen ohne Bezugsgrößen zeigen diese Spalten leer.
+    """
+    bemerkungen = bemerkungen or {}
+    zeilen = [{'kostenart': p['kostenart'], 'name': p['name'], 'gesamt_cent': p['gesamt_cent'],
+               'schluessel_name': p.get('schluessel_name') or schluessel_namen[p['schluessel']],
+               'gesamtwert': p.get('gesamtwert', ''), 'wert_mieter': p.get('wert_mieter', ''),
+               'masseinheit': p.get('masseinheit', ''), 'kosten_cent': p['betrag_cent'],
+               'bemerkung': bemerkungen.get(p['kostenart'], '')} for p in v['positionen']]
+    return {'zeilen': zeilen, 'summe_gesamt_cent': sum(z['gesamt_cent'] for z in zeilen),
+            'summe_kosten_cent': sum(z['kosten_cent'] for z in zeilen)}
 
 
 def nk_betrag_im_monat(anfang_cent, aenderungen, jahr, monat):
@@ -139,7 +165,7 @@ def schaetze_stand(staende, stichtag):
 def schaetzung_zeile(s):
     stand = fmt_verbrauch(Decimal(s['stand_milli']) / 1000)
     return (f'{s["einheit"]}, Zähler {s["nummer"]}: Stand am {_datum(s["stichtag"])} geschätzt ({s["methode"]}): '
-            f'{stand} {ZAEHLER_EINHEIT[s["art"]]}')
+            f'{stand} {s.get("zaehler_einheit") or ZAEHLER_EINHEIT[s["art"]]}')
 
 
 def schaetzungen_vertrag(a, vertrag_id):
@@ -185,6 +211,15 @@ def _kette(zs):
             for z in zs]
 
 
+def _waerme_in_kwh(zaehler):
+    """Rechnet Wärmezähler in MWh auf kWh um (MWh × 1000), sobald kWh und MWh gemischt vorkommen."""
+    einheiten = {z.get('einheit') or STANDARD_EINHEIT['waerme'] for z in zaehler if z['art'] == 'waerme'}
+    if not {'kWh', 'MWh'} <= einheiten:
+        return zaehler
+    return [{**z, 'einheit': 'kWh', 'staende': {d: v * 1000 for d, v in z['staende'].items()}}
+            if z['art'] == 'waerme' and z.get('einheit') == 'MWh' else z for z in zaehler]
+
+
 def _pruefe_verbrauch(jahr, einheiten, vs, zaehler, arten, namen, schaetzungen):
     """Ermittelt je Kostenart mit Verbrauchsschlüssel Gesamt- und Vertragsverbrauch oder die Fehlermeldungen.
 
@@ -199,9 +234,18 @@ def _pruefe_verbrauch(jahr, einheiten, vs, zaehler, arten, namen, schaetzungen):
         ids = {e['id'] for e in einheiten}
         art_zaehler = [z for z in zaehler if z['wohneinheit_id'] in ids and z['art'] in zart]
         meldungen = []
-        if art == 'heizung' and {'waerme', 'hkv'} <= {z['art'] for z in art_zaehler}:
+        arten_da = {z['art'] for z in art_zaehler}
+        if art == 'heizung' and {'waerme', 'hkv'} <= arten_da:
             fehler.append(f'{namen[art]}: Wärmezähler und Heizkostenverteiler gemischt')
             continue
+        if 'gas' in arten_da and len({z.get('einheit') or STANDARD_EINHEIT['gas'] for z in art_zaehler
+                                      if z['art'] == 'gas'}) > 1:
+            fehler.append(f'{namen[art]}: Gaszähler mit unterschiedlichen Einheiten')
+            continue
+        if 'gas' in arten_da and len(arten_da) > 1:
+            fehler.append(f'{namen[art]}: Gaszähler und andere Zählerarten gemischt')
+            continue
+        art_zaehler = _waerme_in_kwh(art_zaehler)
         gesamt, je_vertrag, geschaetzt_ids = Decimal(0), {}, set()
         for e in einheiten:
             zs = [z for z in art_zaehler if z['wohneinheit_id'] == e['id']]
@@ -221,6 +265,10 @@ def _pruefe_verbrauch(jahr, einheiten, vs, zaehler, arten, namen, schaetzungen):
                      'stand_milli': stand, 'methode': methode, 'vertraege': set()})['vertraege'].update(ids)
                     for tag, stand, methode in liste]
                 notiere(jahr_geschaetzt, ())
+                abweichend = z.get('einheit') and z['einheit'] != STANDARD_EINHEIT[z['art']]
+                for tag, _stand, _methode in jahr_geschaetzt:
+                    if abweichend:
+                        schaetzungen[(e['bezeichnung'], z['nummer'], tag.isoformat())]['zaehler_einheit'] = EINHEITEN[z['einheit']]
                 if None not in jahr_werte:
                     gesamt += Decimal(jahr_werte[1] - jahr_werte[0]) / 1000
                 for v in e_vs:
@@ -237,7 +285,7 @@ def _pruefe_verbrauch(jahr, einheiten, vs, zaehler, arten, namen, schaetzungen):
         if not meldungen and gesamt == 0:
             meldungen.append(f'{namen[art]}: Gesamtverbrauch ist 0')
         fehler.extend(m for m in meldungen if m not in fehler)
-        einheit = ZAEHLER_EINHEIT[art_zaehler[0]['art']] if art_zaehler else ''
+        einheit = EINHEITEN[art_zaehler[0].get('einheit') or STANDARD_EINHEIT[art_zaehler[0]['art']]] if art_zaehler else ''
         daten[art] = {'einheit': einheit, 'gesamt': gesamt, 'vertrag': je_vertrag, 'geschaetzt': geschaetzt_ids}
     return fehler, daten
 
@@ -248,12 +296,12 @@ def berechne(jahr, einheiten, vertraege, belege, schluessel, kostenarten, zaehle
 
     einheiten: Dicts mit id, bezeichnung, wohnflaeche, mea, archiviert_am (nur Einheiten, die nicht vor dem
     01.01. archiviert wurden). vertraege: id, wohneinheit_id, beginn, ende, nk_vorauszahlung_cent, personen, ...
-    belege: kostenart, betrag_cent, wohneinheit_id (nur umlagefähige Belege des Jahres).
+    belege: kostenart, betrag_cent, wohneinheit_id, datum (ISO; nur umlagefähige Belege des Jahres).
     schluessel: Kostenart -> Schlüssel (fehlend = Wohnfläche). kostenarten: Reihenfolge und Namen (Schlüssel, Name).
-    zaehler: Zähler mit Ablesungen (siehe _pruefe_verbrauch); verbrauchsanteil: Kostenart -> 50/60/70 (Standard 70).
+    zaehler: Zähler mit Ablesungen (siehe _pruefe_verbrauch); verbrauchsanteil: Kostenart -> 0..100 (Standard 70).
     nk_aenderungen: Vertrags-ID -> Paare (Gültig-ab, Betrag in Cent) datierter Vorauszahlungsänderungen.
     eigene: Schlüsselwert 'eigen-<id>' -> {'name', 'beschreibung', 'anteile': {Einheiten-ID: Anteil}}; fehlende Anteile zählen 0.
-    Liefert ein Dict mit 'fehler' (Liste; 'fehler_art' 'mea': Einheitenbezeichnungen, 'verbrauch': Meldungszeilen)
+    Liefert ein Dict mit 'fehler' (Liste; 'fehler_art' 'mea': Einheitenbezeichnungen, 'verbrauch' und 'individuell': Meldungszeilen)
     oder dem Ergebnis.
     """
     with localcontext() as ctx:
@@ -262,13 +310,21 @@ def berechne(jahr, einheiten, vertraege, belege, schluessel, kostenarten, zaehle
                         nk_aenderungen or {}, eigene or {})
 
 
+def _zugewiesen(beleg, v):
+    """Gehört der Beleg (Individuelle Zuweisung) dem Vertrag: gleiche Einheit, Vertrag besteht am Belegdatum."""
+    return (beleg['wohneinheit_id'] == v['wohneinheit_id'] and v['beginn'] <= beleg['datum']
+            and (not v['ende'] or beleg['datum'] <= v['ende']))
+
+
 def _berechne(jahr, einheiten, vertraege, belege, schluessel, kostenarten, zaehler, anteile, nk_aenderungen, eigene):
     jahrestage = _tage(date(jahr, 1, 1), date(jahr, 12, 31))
     einheit_ids = {e['id'] for e in einheiten}
     namen = dict(kostenarten)
     gesamt, einheit_betrag = {}, {}
+    belege_art = {}
     for b in belege:
         art = b['kostenart']
+        belege_art.setdefault(art, []).append(b)
         if b['wohneinheit_id'] is None:
             gesamt.setdefault(art, [0, 0])[0] += b['betrag_cent']
         else:
@@ -282,6 +338,12 @@ def _berechne(jahr, einheiten, vertraege, belege, schluessel, kostenarten, zaehl
         zeitraum = vertrag_zeitraum(v['beginn'], v['ende'], jahr)
         if zeitraum and v['wohneinheit_id'] in einheit_ids:
             vs.append({**v, 'von': zeitraum[0], 'bis': zeitraum[1], 'tage': _tage(*zeitraum)})
+
+    # Individuelle Zuweisung braucht die Wohneinheit des Belegs
+    ohne_einheit = [f'{namen[a]}: Beleg ohne Wohneinheit bei Individueller Zuweisung' for a in arten
+                    if schluessel.get(a, STANDARD_SCHLUESSEL) == 'individuell' and gesamt[a][0]]
+    if ohne_einheit:
+        return {'fehler': ohne_einheit, 'fehler_art': 'individuell'}
 
     # MEA-Voraussetzungen nur prüfen, wenn eine Kostenart mit MEA Kosten ohne Einheit hat
     if any(schluessel.get(a, STANDARD_SCHLUESSEL) == 'mea' and gesamt[a][0] for a in arten):
@@ -305,6 +367,23 @@ def _berechne(jahr, einheiten, vertraege, belege, schluessel, kostenarten, zaehl
     eigene_summe = {k: sum((Decimal(str(e['anteile'].get(i, 0))) for i in by_id), Decimal(0))
                     for k, e in eigene.items()}
 
+    def bezug(schl, art, e, v):
+        """Gesamtwert, Wert Mieter und Maßeinheit der Bezugsgröße (Anzeigetexte; leer bei Individueller Zuweisung)."""
+        if schl == 'individuell':
+            return '', '', ''
+        if schl == 'verbrauch' and art in verbrauch:
+            vd = verbrauch[art]
+            return fmt_verbrauch(vd['gesamt']), fmt_verbrauch(vd['vertrag'].get(v['id'], Decimal(0))), vd['einheit']
+        if schl == 'personen':
+            return str(personentage), str(v['personen'] * v['tage']), 'Personentage'
+        if schl in eigene:
+            return fmt(eigene_summe[schl]), fmt(Decimal(str(eigene[schl]['anteile'].get(v['wohneinheit_id'], 0)))), 'Anteile'
+        if schl == 'einheiten':
+            return str(len(einheiten)), '1', 'Einheiten'
+        if schl == 'mea':
+            return fmt(summe_mea), fmt(e['mea'] or 0), '%'
+        return fmt2(summe_flaeche), fmt2(e['wohnflaeche']), 'm²'
+
     for v in vs:
         v.update(positionen=[], anteil_cent=0)
     kosten, leerstand = [], 0
@@ -316,6 +395,17 @@ def _berechne(jahr, einheiten, vertraege, belege, schluessel, kostenarten, zaehl
             e = by_id[v['wohneinheit_id']]
             roh, text = Decimal(0), []
             tage_text = f'{v["tage"]}/{jahrestage} Tage'
+            if schl == 'individuell':
+                direkt = sum(b['betrag_cent'] for b in belege_art[art] if _zugewiesen(b, v))
+                if direkt:
+                    text.append(f'Individuelle Zuweisung: {fmt2(Decimal(direkt) / 100)} € laut Belegen dieser Einheit')
+                betrag = direkt
+                verteilt += betrag
+                v['anteil_cent'] += betrag
+                v['positionen'].append({'kostenart': art, 'name': namen[art], 'gesamt_cent': allg + nur_einheit,
+                                        'schluessel': schl, 'anteil_text': '; '.join(text), 'betrag_cent': betrag,
+                                        **dict(zip(BEZUG_FELDER, bezug(schl, art, e, v)))})
+                continue
             if allg and art in verbrauch:
                 vd = verbrauch[art]
                 va = Decimal(anteile.get(art, STANDARD_VERBRAUCHSANTEIL)) / 100 if art in ('heizung', 'warmwasser') \
@@ -361,7 +451,8 @@ def _berechne(jahr, einheiten, vertraege, belege, schluessel, kostenarten, zaehl
             verteilt += betrag
             v['anteil_cent'] += betrag
             position = {'kostenart': art, 'name': namen[art], 'gesamt_cent': allg + nur_einheit,
-                        'schluessel': schl, 'anteil_text': '; '.join(text), 'betrag_cent': betrag}
+                        'schluessel': schl, 'anteil_text': '; '.join(text), 'betrag_cent': betrag,
+                        **dict(zip(BEZUG_FELDER, bezug(schl, art, e, v)))}
             if schl in eigene:
                 position.update(schluessel_name=eigene[schl]['name'], erlaeuterung=eigene[schl]['beschreibung'])
             v['positionen'].append(position)

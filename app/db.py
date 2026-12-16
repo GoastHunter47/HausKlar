@@ -96,6 +96,13 @@ CREATE TABLE IF NOT EXISTS eigener_umlageschluessel_anteil(
     wert REAL NOT NULL CHECK(wert >= 0),
     PRIMARY KEY(schluessel_id, einheit_id)
 );
+CREATE TABLE IF NOT EXISTS eigene_kostenart(
+    id INTEGER PRIMARY KEY,
+    immobilie_id INTEGER NOT NULL REFERENCES immobilie(id),
+    name TEXT NOT NULL,
+    erstellt_am TEXT NOT NULL,
+    UNIQUE(immobilie_id, name)
+);
 CREATE TABLE IF NOT EXISTS nk_abrechnung(
     id INTEGER PRIMARY KEY,
     immobilie_id INTEGER NOT NULL REFERENCES immobilie(id),
@@ -105,10 +112,18 @@ CREATE TABLE IF NOT EXISTS nk_abrechnung(
     daten TEXT NOT NULL,
     UNIQUE(immobilie_id, jahr, fassung)
 );
+CREATE TABLE IF NOT EXISTS abrechnung_bemerkung(
+    id INTEGER PRIMARY KEY,
+    vertrag_id INTEGER NOT NULL REFERENCES mietvertrag(id),
+    jahr INTEGER NOT NULL,
+    kostenart TEXT NOT NULL,
+    text TEXT NOT NULL,
+    UNIQUE(vertrag_id, jahr, kostenart)
+);
 CREATE TABLE IF NOT EXISTS zaehler(
     id INTEGER PRIMARY KEY,
     wohneinheit_id INTEGER NOT NULL REFERENCES wohneinheit(id),
-    art TEXT NOT NULL CHECK (art IN ('kaltwasser', 'warmwasser', 'waerme', 'hkv')),
+    art TEXT NOT NULL CHECK (art IN ('kaltwasser', 'warmwasser', 'waerme', 'hkv', 'gas')),
     nummer TEXT NOT NULL,
     angelegt_am TEXT NOT NULL
 );
@@ -187,12 +202,75 @@ def migrate_vorgaenger(db):
         db.execute('ALTER TABLE zaehler ADD COLUMN vorgaenger_id INTEGER NULL')
 
 
+def migrate_weg_mea(db):
+    """Ergänzt immobilie.gesamt_wohnflaeche und rechnet MEA auf Gesamt-MEA 100 um; idempotent."""
+    if 'gesamt_wohnflaeche' not in {r[1] for r in db.execute('PRAGMA table_info(immobilie)')}:
+        db.execute('ALTER TABLE immobilie ADD COLUMN gesamt_wohnflaeche REAL')
+    db.execute('UPDATE wohneinheit SET mea = ROUND(mea * 100.0 / '
+               '(SELECT gesamt_mea FROM immobilie WHERE id = wohneinheit.immobilie_id), 4) '
+               'WHERE mea IS NOT NULL AND immobilie_id IN '
+               '(SELECT id FROM immobilie WHERE gesamt_mea > 0 AND gesamt_mea != 100)')
+    db.execute('UPDATE immobilie SET gesamt_mea = 100 WHERE gesamt_mea > 0 AND gesamt_mea != 100')
+    db.execute('UPDATE immobilie SET gesamt_mea = 100 WHERE ist_weg = 1 AND (gesamt_mea IS NULL OR gesamt_mea = 0)')
+
+
+ZAEHLER_SPALTEN = ('einheit', 'standort', 'pruefziffer')
+ZAEHLER_NEU = '''
+CREATE TABLE zaehler_neu(
+    id INTEGER PRIMARY KEY,
+    wohneinheit_id INTEGER NOT NULL REFERENCES wohneinheit(id),
+    art TEXT NOT NULL CHECK (art IN ('kaltwasser', 'warmwasser', 'waerme', 'hkv', 'gas')),
+    nummer TEXT NOT NULL,
+    angelegt_am TEXT NOT NULL,
+    vorgaenger_id INTEGER NULL,
+    einheit TEXT,
+    standort TEXT,
+    pruefziffer TEXT
+)'''
+
+
+def migrate_zaehler(db):
+    """Ergänzt zaehler.einheit/standort/pruefziffer und erlaubt die Art gas (Tabelle neu aufbauen); idempotent."""
+    sql = db.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'zaehler'").fetchone()[0]
+    if "'gas'" not in sql:
+        db.commit()
+        db.execute('PRAGMA foreign_keys = OFF')
+        db.execute('BEGIN')
+        try:
+            vorher = db.execute('PRAGMA foreign_key_check').fetchall()
+            verwaist = {r[0] for r in db.execute('SELECT id FROM zaehler WHERE wohneinheit_id NOT IN '
+                                                 '(SELECT id FROM wohneinheit)')}
+            db.execute('DROP TABLE IF EXISTS zaehler_neu')
+            db.execute(ZAEHLER_NEU)
+            vorhanden = {r[1] for r in db.execute('PRAGMA table_info(zaehler)')}
+            spalten = ', '.join(c for c in ('id', 'wohneinheit_id', 'art', 'nummer', 'angelegt_am', 'vorgaenger_id',
+                                            *ZAEHLER_SPALTEN) if c in vorhanden)
+            db.execute(f'INSERT INTO zaehler_neu({spalten}) SELECT {spalten} FROM zaehler')
+            db.execute('DROP TABLE zaehler')
+            db.execute('ALTER TABLE zaehler_neu RENAME TO zaehler')
+            db.execute('CREATE INDEX IF NOT EXISTS idx_zaehler_einheit ON zaehler(wohneinheit_id)')
+            neu = [r for r in db.execute('PRAGMA foreign_key_check') if not (r[0] == 'zaehler' and r[1] in verwaist)]
+            if len(neu) > len([r for r in vorher if r[0] != 'zaehler']):
+                raise sqlite3.IntegrityError('Fremdschlüsselprüfung nach der Zähler-Migration fehlgeschlagen')
+            db.execute('COMMIT')
+        except BaseException:
+            db.execute('ROLLBACK')
+            raise
+        return
+    vorhanden = {r[1] for r in db.execute('PRAGMA table_info(zaehler)')}
+    for spalte in ZAEHLER_SPALTEN:
+        if spalte not in vorhanden:
+            db.execute(f'ALTER TABLE zaehler ADD COLUMN {spalte} TEXT')
+
+
 def init_schema(path):
     with sqlite3.connect(path) as db:
         db.executescript(SCHEMA)
         migrate_archiv(db)
         migrate_verbrauchsanteil(db)
         migrate_vorgaenger(db)
+        migrate_weg_mea(db)
+        migrate_zaehler(db)
 
 
 def get_db():

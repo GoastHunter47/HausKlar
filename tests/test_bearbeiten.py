@@ -17,9 +17,10 @@ def row(app, sql, *args):
 
 
 def test_immobilie_bearbeiten(client, app):
-    iid = make_immobilie(client, weg='1', gesamt_mea='1000,5')
+    iid = make_immobilie(client, weg='1', gesamt_wohnflaeche='1000,5')
     html = client.get(f'/immobilien/{iid}/bearbeiten').get_data(as_text=True)
     assert 'value="Haus A"' in html and 'value="1000,5"' in html and 'checked' in html
+    assert 'name="gesamt_mea"' not in html
     assert 'id="immobilie-bearbeiten"' in client.get(f'/immobilien/{iid}').get_data(as_text=True)
     r = post(client, f'/immobilien/{iid}/bearbeiten', {'bezeichnung': 'Haus B', 'strasse': 'Weg 2', 'plz': '1',
                                                      'ort': 'Ulm'})

@@ -84,7 +84,7 @@ def test_festschreiben_fehlerfaelle(client):
     assert client.get(f'/immobilien/{iid2}/abrechnung/festschreiben').status_code == 405
     assert client.post('/immobilien/999/abrechnung/festschreiben', data={'jahr': '2026'}).status_code in (400, 404)
     # MEA-Rechenfehler
-    iid3 = make_immobilie(client, weg='1', gesamt_mea='100')
+    iid3 = make_immobilie(client, weg='1', gesamt_wohnflaeche='100')
     from tests.test_app import make_einheit
     e = make_einheit(client, iid3)
     post(client, f'/einheiten/{e}/vertraege/neu', {'vorname': 'A', 'nachname': 'B', 'beginn': '2026-01-01',

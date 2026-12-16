@@ -111,7 +111,7 @@ def test_anzeige_pdf_festschreiben_und_altfassung(client):
     assert 'id="abrechnung-schaetzung"' in html and 'Geschätzte Zählerstände' in html and zeile in html
     assert 'id="abrechnung-fehler"' not in html
     html = seite(client, f'/vertraege/{vid}/abrechnung?jahr=2025')
-    assert zeile in html and '277,674 von 277,674 m³ (geschätzt)' in html
+    assert zeile in html and 'data-label="Gesamtwert">277,674<' in html and 'data-label="Wert Mieter">277,674<' in html and 'data-label="Einheit">m³<' in html
     pdf = client.get(f'/vertraege/{vid}/abrechnung.pdf?jahr=2025')
     assert pdf.status_code == 200 and b'Gesch' in pdf.data and b'377,674 m' in pdf.data
     # Schätzungen werden nicht als Ablesungen gespeichert

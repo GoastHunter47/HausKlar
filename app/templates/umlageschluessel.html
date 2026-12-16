@@ -16,11 +16,20 @@
 <tr><td data-label="Kostenart">{% if not archiviert %}<label for="schluessel-{{ art }}">{{ name }}</label>{% else %}{{ name }}{% endif %}</td>
 <td data-label="Umlageschlüssel">{% if archiviert %}{{ dict(optionen).get(wert, wert) }}{% else %}<select id="schluessel-{{ art }}" name="schluessel_{{ art }}">{% for key, label in optionen if key != 'verbrauch' or art in verbrauch_arten %}
 <option value="{{ key }}"{% if wert == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endif %}</td>
-<td data-label="Verbrauchsanteil">{% if art in anteil_arten and not wert.startswith('eigen-') %}{% if archiviert %}{% if wert == 'verbrauch' %}{{ anteile.get(art, 70) }} %{% else %}–{% endif %}{% else %}<label class="nur-lesehilfe" for="anteil-{{ art }}">Verbrauchsanteil {{ name }}</label><select id="anteil-{{ art }}" name="anteil_{{ art }}">{% for w in anteil_werte %}
-<option value="{{ w }}"{% if anteile.get(art, 70) == w %} selected{% endif %}>{{ w }} %</option>{% endfor %}</select>{% endif %}{% else %}–{% endif %}</td>
+<td data-label="Verbrauchsanteil">{% if art in anteil_arten %}{% if archiviert %}{% if wert == 'verbrauch' %}{{ anteile.get(art, standard_anteil) }} %{% else %}–{% endif %}{% else %}<div class="anteil-feld"{% if wert != 'verbrauch' %} hidden{% endif %}><label class="nur-lesehilfe" for="anteil-{{ art }}">Verbrauchsanteil {{ name }} in %</label><input id="anteil-{{ art }}" name="anteil_{{ art }}" inputmode="numeric" autocomplete="off" value="{{ anteile.get(art, standard_anteil) }}"> %</div><span class="anteil-leer"{% if wert == 'verbrauch' %} hidden{% endif %}>–</span>{% endif %}{% else %}–{% endif %}</td>
 <td class="beschreibung" id="erlaeuterung-{{ art }}" data-label="Beschreibung">{{ beschreibungen.get(wert, '') }}</td></tr>{% endfor %}</tbody></table></div>
-{% if not archiviert %}<p><button id="schluessel-speichern" type="submit">{{ icon('save') }}Speichern</button></p>
-</form>{% endif %}
+{% if not archiviert %}<p class="hinweis klein">Der Verbrauchsanteil (ganze Prozent von 0 bis 100) wird nur bei dem Schlüssel Verbrauch angezeigt und gespeichert.</p>
+<p><button id="schluessel-speichern" type="submit">{{ icon('save') }}Speichern</button></p>
+</form>
+<section id="neue-kostenart">
+<h2>Eigene Kostenarten</h2>
+<form id="kostenart-form" method="post" action="{{ url_for('main.kostenart_anlegen', id=immobilie.id) }}" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="kostenart_name">Neue Kostenart</label><input id="kostenart_name" name="kostenart_name" maxlength="{{ max_kostenart }}" value="{{ kostenart_name }}" required>
+<button id="kostenart-anlegen" type="submit">{{ icon('plus') }}Kostenart anlegen</button>
+</form>
+</section>{% endif %}
+{% if not archiviert %}<script src="{{ url_for('static', filename='umlage.js') }}" defer></script>{% endif %}
 <section id="eigene-schluessel">
 <h2>Eigene Schlüssel</h2>
 {% if not archiviert %}<p><a id="neuer-eigener-schluessel" class="button" href="{{ url_for('main.eigener_schluessel_neu', id=immobilie.id) }}">{{ icon('plus') }}Neuer Schlüssel</a></p>{% endif %}

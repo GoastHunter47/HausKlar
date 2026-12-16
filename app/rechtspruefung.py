@@ -17,7 +17,7 @@ FRIST_WARNTAGE = 61
 VERBRAUCHSANTEIL_MIN, VERBRAUCHSANTEIL_MAX = 50, 70
 STEIGERUNG_PROZENT = 20
 HEIZKOSTENARTEN = ('heizung', 'warmwasser')
-ZAEHLERARTEN = {'heizung': ('waerme', 'hkv'), 'warmwasser': ('warmwasser',)}
+ZAEHLERARTEN = {'heizung': ('waerme', 'hkv', 'gas'), 'warmwasser': ('warmwasser',)}
 SONSTIGE = 'sonstige_bk'
 VERMIETER_PFLICHT = (('name', 'Name'), ('strasse', 'Straße'), ('plz', 'PLZ'), ('ort', 'Ort'),
                      ('kontoinhaber', 'Kontoinhaber'), ('iban', 'IBAN'))
@@ -266,7 +266,7 @@ def pruefe(jahr, heute, daten):
     punkte = [
         _frist_zeitraum(von, bis),
         _frist_zustellung(bis, heute),
-        _beleg_datum(jahr, daten['belege'], KOSTENART_NAMEN),
+        _beleg_datum(jahr, daten['belege'], {**KOSTENART_NAMEN, **namen}),
         _heizkosten_verbrauchsanteil(summen, daten['verbrauchsanteile'], namen),
         _heizkosten_zaehler(jahr, summen, daten['einheiten'], daten['vertraege'], daten['zaehler'], namen),
         _vermieterdaten(daten['vermieter']),

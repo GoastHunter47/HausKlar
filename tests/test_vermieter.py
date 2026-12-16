@@ -82,7 +82,7 @@ def test_ohne_vermieterdaten_kein_anschreiben(client):
     assert 'id="vermieterdaten-fehlen"' in html and 'Für ein Anschreiben im PDF fehlen die Vermieterdaten.' in html
     assert 'href="/vermieter"' in html
     _, text = pdf(client, vid)
-    assert 'Guten Tag' not in text and 'Seite 1 von' in text and 'Abrechnungszeitraum' in text
+    assert 'Sehr geehrte/r' not in text and 'Seite 1 von' in text and 'Abrechnungszeitraum' in text
     speichern(client)
     html = client.get(f'/vertraege/{vid}/abrechnung?jahr=2026').get_data(as_text=True)
     assert 'vermieterdaten-fehlen' not in html
@@ -95,13 +95,13 @@ def test_anschreiben_nachzahlung(client):
     faellig = (date(2026, 12, 4) + timedelta(days=14)).strftime('%d.%m.%Y')
     assert faellig == '18.12.2026'
     for erwartet in ('Erika Mustermann · Hauptstraße 1 · 12345 Musterstadt', 'Erika Beispiel', 'Weg 1', '04.12.2026',
-                     'Nebenkostenabrechnung 2026 – WE 1, Weg 1', 'Guten Tag Erika Beispiel,', 'Hallo 2026.',
-                     'Zweiter Absatz.', 'Nachzahlung von 5,00 €', f'bis zum {faellig}',
-                     f'Erika Mustermann, {IBAN}, Musterbank', 'Verwendungszweck „NK 2026 Beispiel“',
+                     'Nebenkostenabrechnung 2026 für WE 1, Weg 1', 'Sehr geehrte/r Erika Beispiel,', 'Hallo 2026.',
+                     'Zweiter Absatz.', 'Bitte überweisen Sie den Betrag von 5,00 €', f'bis zum {faellig}',
+                     'Kontoinhaber: Erika Mustermann', f'IBAN: {IBAN}', 'Bank: Musterbank',
                      'Mit freundlichen Grüßen', 'Telefon 0123 456789 · E-Mail vermieter@example.org',
                      'Bankverbindung:', 'Seite 1 von', 'Seite 2 von'):
         assert erwartet in text, erwartet
-    assert text.index('Guten Tag') < text.index('Abrechnungszeitraum 01.01.–31.12.2026')
+    assert text.index('Sehr geehrte/r') < text.index('Abrechnungszeitraum 01.01.–31.12.2026')
     assert text.count('Bankverbindung:') == 1
     assert 'Rechenweg' in text and '{jahr}' not in text
 
@@ -110,11 +110,11 @@ def test_anschreiben_guthaben_und_ausgeglichen(client):
     iid, vid = aufbau(client, zahlungen=(('2026-01-03', '1800,00'),))
     speichern(client)
     _, text = pdf(client, vid)
-    assert 'ein Guthaben von 120,00 €' in text and 'Wir überweisen Ihnen den Betrag in den nächsten Tagen.' in text
-    assert 'Verwendungszweck' not in text
+    assert 'Das Guthaben von 120,00 € erstatten wir Ihnen bis zum' in text
+    assert 'Bitte überweisen' not in text
     iid, vid = aufbau(client, zahlungen=(('2026-01-03', '600,00'), ('2026-02-05', '480,00')))
     _, text = pdf(client, vid)
-    assert 'Die Abrechnung ist ausgeglichen; es ist nichts zu zahlen.' in text and 'Ergebnis: Ausgeglichen' in text
+    assert 'Es ergibt sich weder eine Nachzahlung noch ein Guthaben.' in text and 'Ergebnis: Ausgeglichen' in text
 
 
 def test_monatstabelle_und_entfall(client):
@@ -184,7 +184,7 @@ def test_fusszeile_ueberlappt_nie_den_text(client):
     eintraege = _seite1_positionen(daten)
     fuss = [(y, t) for y, t in eintraege if t.startswith(('Telefon', 'Bankverbindung', 'B', 'K', '7', 'x', 'DE89'))
             and y < 80]
-    koerper = [y for y, t in eintraege if t == 'a' or t.startswith('Guten Tag')]
+    koerper = [y for y, t in eintraege if t == 'a' or t.startswith('Sehr geehrte')]
     assert fuss and koerper
     assert min(koerper) > max(y for y, _ in fuss) + 4
     # Lange Fußzeilen werden umgebrochen: keine Zeile breiter als die Satzbreite, IBAN bleibt lesbar

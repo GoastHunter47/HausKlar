@@ -14,7 +14,7 @@
 <label for="einheit_bezeichnung">Bezeichnung</label><input id="einheit_bezeichnung" name="einheit_bezeichnung" value="{{ form.get('einheit_bezeichnung', '') }}" required>
 <label for="lage">Lage (optional)</label><input id="lage" name="lage" value="{{ form.get('lage', '') }}">
 <label for="wohnflaeche">Wohnfläche in m²</label><input id="wohnflaeche" name="wohnflaeche" inputmode="decimal" value="{{ form.get('wohnflaeche', '') }}" required>
-<label for="mea">Miteigentumsanteil (MEA, optional)</label><input id="mea" name="mea" inputmode="decimal" value="{{ form.get('mea', '') }}">
+<label for="mea">MEA (%)</label><input id="mea" name="mea" inputmode="decimal" value="{{ form.get('mea', '') }}">
 <button id="einheit-speichern" type="submit">{{ icon('save') }}Speichern</button>
 </form>
 {% if bearbeiten %}<p><a id="einheit-archivieren" href="{{ url_for('main.einheit_archivieren', id=einheit.id) }}">Wohneinheit archivieren</a></p>{% endif %}

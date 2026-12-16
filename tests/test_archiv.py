@@ -46,7 +46,7 @@ def test_migration_bestehende_datenbank(tmp_path):
             assert 'archiv_grund' not in spalten['wohneinheit'] + spalten['mieter']
             assert 'archiviert_am' in spalten['mieter']
             assert db.execute('SELECT bezeichnung, gesamt_mea, archiviert_am, archiv_grund FROM immobilie').fetchone() \
-                == ('Altbau', 500.5, None, None)
+                == ('Altbau', 100, None, None)
             assert db.execute('SELECT bezeichnung, wohnflaeche, archiviert_am FROM wohneinheit').fetchone() \
                 == ('WE 1', 72.5, None)
             assert db.execute('SELECT vorname, email, archiviert_am FROM mieter').fetchone() \

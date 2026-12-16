@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="app/static/marke/hausklar-logo-hell.svg" alt="HausKlar">
-</p>
+![HausKlar](app/static/marke/hausklar-logo-hell.svg)
 
 
 <p align="center"></p>
@@ -45,6 +43,7 @@ lokal im Ordner `data/`; nichts wird an Dritte übertragen.
 Voraussetzungen: Linux-VM, Git, Python 3 und Docker Engine mit Compose-Plugin.
 
 ## Installation
+Ausführliche Betriebsanleitung: [docs/BETRIEB.md](docs/BETRIEB.md)
 
 ```bash
 git clone https://github.com/GoastHunter47/HausKlar

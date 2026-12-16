@@ -36,6 +36,7 @@ def create_app(config=None):
     app.teardown_appcontext(db.close_db)
     app.jinja_env.filters.update(
         eur=formatting.format_eur, area=formatting.format_area,
+        prozent=formatting.format_percent, flaeche2=formatting.format_area_fixed,
         zahl=formatting.format_number, datum=formatting.format_date, groesse=formatting.format_size,
         stand=zaehler.format_stand)
     app.jinja_env.globals['icon'] = icon

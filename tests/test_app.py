@@ -62,13 +62,13 @@ def test_formatierung():
 
 
 def test_volle_anlage_und_anzeige(client, app):
-    iid = make_immobilie(client, weg='1', gesamt_mea='1000')
+    iid = make_immobilie(client, weg='1', gesamt_wohnflaeche='480')
     detail = client.get(f'/immobilien/{iid}').get_data(as_text=True)
     assert 'id="immobilie-titel"' in detail and 'Haus A' in detail
-    assert 'Gesamt-MEA' in detail and '1.000' in detail
-    eid = make_einheit(client, iid, mea='125', lage='EG links')
+    assert 'Gesamt-MEA: 100 %' in detail and '480,00 m²' in detail
+    eid = make_einheit(client, iid, mea='25', lage='EG links')
     detail = client.get(f'/immobilien/{iid}').get_data(as_text=True)
-    assert '72,5 m²' in detail and 'Leerstand' in detail and '125' in detail
+    assert '72,5 m²' in detail and 'Leerstand' in detail and '25,00 %' in detail
     assert 'class="neuer-vertrag"' in detail
     r = post(client, f'/einheiten/{eid}/vertraege/neu', {**VERTRAG, 'email': 'e@example.org'})
     assert r.status_code == 302
@@ -96,7 +96,8 @@ def test_immobilie_ohne_weg_ignoriert_mea(client, app):
 
 
 @pytest.mark.parametrize('felder', [{'bezeichnung': ''}, {'strasse': ' '}, {'plz': ''}, {'ort': ''},
-                                    {'weg': '1', 'gesamt_mea': 'x'}, {'weg': '1', 'gesamt_mea': '-1'}])
+                                    {'weg': '1'}, {'weg': '1', 'gesamt_wohnflaeche': 'x'},
+                                    {'weg': '1', 'gesamt_wohnflaeche': '0'}])
 def test_immobilie_ungueltig(client, app, felder):
     data = {'bezeichnung': 'Haus A', 'strasse': 'Weg 1', 'plz': '10115', 'ort': 'Berlin', **felder}
     r = post(client, '/immobilien/neu', data)
@@ -111,7 +112,7 @@ def test_immobilie_ungueltig(client, app, felder):
     ({'wohnflaeche': '0'}, 'größer als 0'),
     ({'wohnflaeche': '-5'}, 'größer als 0'),
     ({'wohnflaeche': 'abc'}, 'Zahl'),
-    ({'mea': '-1'}, 'Miteigentumsanteil')])
+    ({'mea': '-1'}, 'zwischen 0 und 100 %')])
 def test_einheit_ungueltig(client, app, felder, text):
     iid = make_immobilie(client)
     data = {'einheit_bezeichnung': 'WE 1', 'wohnflaeche': '50', 'lage': 'Keller', **felder}
@@ -154,11 +155,11 @@ def test_ueberschneidung(client, app):
 
 
 def test_weg_mea_hinweis(client):
-    iid = make_immobilie(client, weg='1', gesamt_mea='100')
+    iid = make_immobilie(client, weg='1', gesamt_wohnflaeche='100')
     make_einheit(client, iid, mea='60')
     assert 'Summe der erfassten MEA' not in client.get(f'/immobilien/{iid}').get_data(as_text=True)
     make_einheit(client, iid, mea='60')
-    assert 'übersteigt die Gesamt-MEA' in client.get(f'/immobilien/{iid}').get_data(as_text=True)
+    assert 'id="mea-hinweis"' in client.get(f'/immobilien/{iid}').get_data(as_text=True)
 
 
 @pytest.mark.parametrize('path', ['/immobilien/neu', '/immobilien/1/einheiten/neu', '/einheiten/1/vertraege/neu'])

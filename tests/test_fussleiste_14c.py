@@ -5,7 +5,7 @@ import app as app_paket
 from app import create_app
 
 CSS = (Path(app_paket.__file__).parent / 'static' / 'style.css').read_text(encoding='utf-8')
-FUSS = 'HausKlar 1.15.5'
+FUSS = 'HausKlar 1.21.1'
 
 
 def regel(selektor):
@@ -21,14 +21,10 @@ def test_fusszeile_auf_anmeldung_einrichtung_und_uebersicht(app, client, anon):
     assert 'id="fusszeile-version">' + FUSS in text
 
 
-def test_stylesheet_verankert_fusszeile_fest_unten():
+def test_stylesheet_fusszeile_nicht_fixiert_oder_sticky():
     r = regel('#fusszeile')
-    assert 'position:fixed' in r and 'bottom:0' in r and 'left:0' in r and 'right:0' in r
-    assert 'env(safe-area-inset-bottom' in r and 'z-index' in r
-
-
-def test_stylesheet_laesst_unten_platz_fuer_inhalt():
-    assert re.search(r'(?m)^body\{padding-bottom:calc\(var\(--fussleiste-hoehe\)', CSS)
+    assert r and 'fixed' not in r and 'sticky' not in r and 'absolute' not in r
+    assert not re.search(r'(?m)^body\{padding-bottom', CSS)
 
 
 def test_fusszeile_beim_drucken_ausgeblendet():

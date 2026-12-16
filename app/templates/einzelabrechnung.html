@@ -18,13 +18,24 @@
 <dt>Tage</dt><dd>{{ v.tage }} von {{ a.jahrestage }}</dd>
 <dt>Personen</dt><dd>{{ v.personen }}</dd>
 </dl>
-{% if v.positionen %}
-<div class="table-wrap"><table id="kostenaufstellung">
-<thead><tr><th>Kostenart</th><th>Gesamtkosten</th><th>Schlüssel</th><th>Anteil</th><th>Betrag</th></tr></thead>
-<tbody>{% for p in v.positionen %}
-<tr><td data-label="Kostenart">{{ p.name }}</td><td class="betrag" data-label="Gesamtkosten">{{ p.gesamt_cent | eur }}</td>
-<td data-label="Schlüssel">{{ p.schluessel_name or schluessel_namen[p.schluessel] }}</td><td data-label="Anteil">{{ p.anteil_text or '–' }}{% if p.erlaeuterung %}<br><span class="klein">{{ p.erlaeuterung }}</span>{% endif %}</td>
-<td class="betrag" data-label="Betrag">{{ p.betrag_cent | eur }}</td></tr>{% endfor %}</tbody></table></div>
+<p id="abrechnungstage">Abrechnungszeitraum: {{ v.von | datum }} – {{ v.bis | datum }}, Abrechnungstage: {{ mietertage[0] }} von {{ mietertage[1] }}</p>
+{% if tabelle.zeilen %}
+<form id="bemerkungen-form" class="abrechnung-breit" method="post" action="{{ url_for('main.vertrag_abrechnung_bemerkungen', id=vertrag.id, jahr=jahr) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="table-wrap abrechnung-breit"><table id="abrechnung-kosten">
+<thead><tr><th>Kostenart</th><th>Gesamt</th><th>Verteilerschlüssel</th><th>Gesamtwert</th><th>Wert Mieter</th><th>Einheit</th><th>Kosten Mieter</th><th>Bemerkung</th></tr></thead>
+<tbody>{% for z in tabelle.zeilen %}
+<tr class="kostenzeile" data-kostenart="{{ z.kostenart }}"><td data-label="Kostenart">{{ z.name }}</td>
+<td class="betrag" data-label="Gesamt">{{ z.gesamt_cent | eur }}</td>
+<td data-label="Verteilerschlüssel">{{ z.schluessel_name }}</td>
+<td class="betrag" data-label="Gesamtwert">{{ z.gesamtwert }}</td>
+<td class="betrag" data-label="Wert Mieter">{{ z.wert_mieter }}</td>
+<td data-label="Einheit">{{ z.masseinheit }}</td>
+<td class="betrag" data-label="Kosten Mieter">{{ z.kosten_cent | eur }}</td>
+<td data-label="Bemerkung"><input type="text" id="bemerkung-{{ z.kostenart }}" name="bemerkung-{{ z.kostenart }}" maxlength="{{ bemerkung_max }}" value="{{ z.bemerkung }}" aria-label="Bemerkung {{ z.name }}"{% if va_archiviert %} readonly{% endif %}></td></tr>{% endfor %}</tbody>
+<tfoot><tr id="summe-zeile"><th>Summe</th><td class="betrag" id="summe-gesamt">{{ tabelle.summe_gesamt_cent | eur }}</td><td></td><td></td><td></td><td></td><td class="betrag" id="summe-kosten-mieter">{{ tabelle.summe_kosten_cent | eur }}</td><td></td></tr></tfoot></table></div>
+{% if not va_archiviert %}<p><button id="bemerkungen-speichern" type="submit">Bemerkungen speichern</button></p>{% endif %}
+</form>
 {% else %}<p id="keine-kosten">Für {{ jahr }} sind keine umlagefähigen Kosten erfasst.</p>{% endif %}
 <p>Summe Kostenanteil: <strong id="summe-anteil">{{ v.anteil_cent | eur }}</strong></p>
 <p>Summe Vorauszahlungen (Soll): <strong id="summe-vorauszahlungen">{{ v.vorauszahlung_cent | eur }}</strong></p>
@@ -40,7 +51,21 @@
 </section>
 {% endif %}
 {% endif %}
-{% if v and not vermieter_vorhanden %}<p class="hinweis" id="vermieterdaten-fehlen">Für ein Anschreiben im PDF fehlen die Vermieterdaten.{% if aktueller_benutzer['ist_admin'] %} <a href="{{ url_for('auth.vermieter_seite') }}">Vermieterdaten erfassen</a>{% endif %}</p>{% endif %}
+{% if brief %}<section id="anschreiben-vorschau" class="anschreiben"><h2>Anschreiben (Vorschau)</h2>
+<p class="klein">{{ brief.absender_zeile }}</p>
+<p>{% for z in brief.absender_block %}{{ z }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+<p>{% for z in brief.empfaenger %}{{ z }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+<p>{{ brief.ort_datum }}</p>
+<p><strong>{{ brief.betreff }}</strong></p>
+<p>{{ brief.anrede }}</p>
+{% for absatz in brief.einleitung %}<p style="white-space:pre-line">{{ absatz }}</p>{% endfor %}
+<div class="table-wrap"><table id="anschreiben-uebersicht"><tbody>{% for label, betrag in brief.uebersicht %}<tr><th scope="row">{{ label }}</th><td class="betrag">{{ betrag }}</td></tr>{% endfor %}
+<tr class="ergebnis-zeile"><th scope="row">{{ brief.ergebnis_label }}</th><td class="betrag">{{ brief.ergebnis_betrag }}</td></tr></tbody></table></div>
+<p id="anschreiben-zahlung">{{ brief.zahlung }}</p>
+{% if brief.konto %}<p>{% for k, w in brief.konto %}{{ k }}: {{ w }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>{% endif %}
+<p>{{ brief.belegeinsicht }}</p>
+<p>{{ brief.abschluss }}<br>{{ brief.vermieter_name }}</p></section>
+{% elif v %}<p class="hinweis" id="vermieterdaten-fehlen">Für ein Anschreiben im PDF fehlen die Vermieterdaten.{% if aktueller_benutzer['ist_admin'] %} <a href="{{ url_for('auth.vermieter_seite') }}">Vermieterdaten erfassen</a>{% endif %}</p>{% endif %}
 {% if v %}<p class="pdf-knoepfe"><a id="pdf-herunterladen" class="button pdf-link" href="{{ url_for('main.vertrag_abrechnung_pdf', id=vertrag.id, jahr=jahr) }}">{{ icon('download') }}PDF herunterladen</a>
 <a id="pdf-mit-belegen" class="button pdf-link" href="{{ url_for('main.vertrag_abrechnung_pdf', id=vertrag.id, jahr=jahr, belege=1) }}" data-kodiert>{{ icon('file-text') }}PDF mit Belegen</a></p>{% endif %}
 <p><a id="zur-uebersicht" href="{{ url_for('main.abrechnung_uebersicht', id=immobilie.id, jahr=jahr) }}">Zurück zur Übersicht</a></p>

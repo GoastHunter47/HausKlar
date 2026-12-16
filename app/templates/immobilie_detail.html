@@ -10,10 +10,12 @@
 {% if immobilie.ist_weg %}
 <dl class="details" id="weg-angaben">
 <dt>Art</dt><dd>WEG</dd>
-<dt>Gesamt-MEA</dt><dd>{{ (immobilie.gesamt_mea | zahl) if immobilie.gesamt_mea is not none else 'nicht angegeben' }}</dd>
-<dt>Summe erfasster MEA</dt><dd>{{ mea_summe | zahl }}</dd>
+<dd class="volle-zeile" id="gesamt-mea">Gesamt-MEA: 100 %</dd>
+<dt>Gesamtwohnfläche</dt><dd>{% if immobilie.gesamt_wohnflaeche %}Gesamtwohnfläche: {{ immobilie.gesamt_wohnflaeche | flaeche2 }}{% else %}Gesamtwohnfläche: nicht angegeben{% endif %}</dd>
+<dt>Summe erfasster MEA</dt><dd>{{ mea_summe | prozent }}</dd>
 </dl>
-{% if ueberschritten %}<p class="hinweis" id="mea-hinweis">Hinweis: Die Summe der erfassten MEA ({{ mea_summe | zahl }}) übersteigt die Gesamt-MEA ({{ immobilie.gesamt_mea | zahl }}).</p>{% endif %}
+{% if not immobilie.gesamt_wohnflaeche %}<p class="hinweis" id="wohnflaeche-hinweis">Hinweis: Die Gesamtwohnfläche der WEG fehlt. Bitte über „Immobilie bearbeiten“ nachtragen.</p>{% endif %}
+{% if ueberschritten %}<p class="hinweis" id="mea-hinweis">Hinweis: Die Summe der erfassten MEA ({{ mea_summe | prozent }}) übersteigt 100 %. Bitte die MEA der Wohneinheiten korrigieren.</p>{% endif %}
 {% endif %}
 <div id="aktionsleiste" role="group" aria-label="Aktionen der Immobilie">
 <a id="belege-link" href="{{ url_for('main.beleg_liste', id=immobilie.id) }}">{{ icon('file-text') }}Belege und Kosten</a>
@@ -32,7 +34,7 @@
 <tr{% if e.archiviert_am %} class="archiviert"{% endif %}><td data-label="Bezeichnung">{{ e.bezeichnung }}{% if e.archiviert_am %} <span class="archiv-marke">Archiviert</span>{% endif %}</td>
 <td data-label="Lage">{{ e.lage or '–' }}</td>
 <td data-label="Wohnfläche">{{ e.wohnflaeche | area }}</td>
-{% if immobilie.ist_weg %}<td data-label="MEA">{{ (e.mea | zahl) if e.mea is not none else '–' }}</td>{% endif %}
+{% if immobilie.ist_weg %}<td data-label="MEA">{{ e.mea | prozent }}</td>{% endif %}
 <td data-label="Mieter">{% if e.vertrag_id %}<a href="{{ url_for('main.vertrag_detail', id=e.vertrag_id) }}">{{ e.vorname }} {{ e.nachname }}</a>{% else %}Leerstand{% endif %}</td>
 <td><a class="zaehler-link" href="{{ url_for('main.zaehler_liste', id=e.id) }}">{{ icon('gauge') }}Zähler</a> <a class="einheit-bearbeiten" href="{{ url_for('main.einheit_bearbeiten', id=e.id) }}">{{ icon('pencil') }}Bearbeiten</a> {% if not e.archiviert_am and not immobilie.archiviert_am %}<a class="neuer-vertrag" href="{{ url_for('main.vertrag_neu', id=e.id) }}">{{ icon('file-plus') }}Neuer Mietvertrag</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
 {% else %}<p>Noch keine Wohneinheiten erfasst.</p>{% endif %}

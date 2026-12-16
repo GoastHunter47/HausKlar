@@ -13,8 +13,10 @@ STANDARDTEXTE = {
     'mea': 'Die Kosten werden im Verhältnis der Miteigentumsanteile Ihrer Wohnung zu den Gesamt-Miteigentumsanteilen '
            'der Wohnungseigentümergemeinschaft verteilt, zeitanteilig nach den Tagen Ihrer Mietzeit.',
     'verbrauch': 'Die Kosten werden nach dem gemessenen Verbrauch laut Zähler verteilt. Bei Heizung und Warmwasser wird '
-                 'der eingestellte Anteil (50, 60 oder 70 %) nach Verbrauch verteilt und der Rest nach Wohnfläche; '
+                 'der eingestellte Anteil (0 bis 100 %) nach Verbrauch verteilt und der Rest nach Wohnfläche; '
                  'Wasser und Abwasser werden vollständig nach Verbrauch verteilt.',
+    'individuell': 'Direkte Kostenweitergabe: Der Betrag eines Belegs wird vollständig der beim Beleg gewählten '
+                   'Wohneinheit zugeordnet.',
 }
 
 

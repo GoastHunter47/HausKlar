@@ -66,6 +66,22 @@ def format_area(value):
     return format_number(value) + ' m²'
 
 
+def format_fixed(value, decimals=2):
+    """Deutsch mit fester Anzahl Nachkommastellen: 1.234,50."""
+    if value is None:
+        return ''
+    text = f'{Decimal(str(value)):,.{decimals}f}'
+    return text.replace(',', '\0').replace('.', ',').replace('\0', '.')
+
+
+def format_percent(value):
+    return format_fixed(value) + ' %' if value is not None else '–'
+
+
+def format_area_fixed(value):
+    return format_fixed(value) + ' m²'
+
+
 def format_date(iso):
     if not iso:
         return ''

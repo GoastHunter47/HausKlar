@@ -15,7 +15,7 @@
 <label for="abrechnungsjahr">Abrechnungsjahr</label><input id="abrechnungsjahr" name="abrechnungsjahr" inputmode="numeric" value="{{ form.get('abrechnungsjahr', '') }}" required>
 <label for="datum">Datum</label><input id="datum" name="datum" type="date" value="{{ form.get('datum', '') }}" required>
 <label for="betrag">Betrag in Euro</label><input id="betrag" name="betrag" inputmode="decimal" value="{{ form.get('betrag', '') }}" required>
-<label for="lieferant">Lieferant</label><input id="lieferant" name="lieferant" value="{{ form.get('lieferant', '') }}" required>
+<label for="lieferant">Rechnungssteller</label><input id="lieferant" name="lieferant" value="{{ form.get('lieferant', '') }}" required>
 <label for="beschreibung">Beschreibung (optional)</label><input id="beschreibung" name="beschreibung" value="{{ form.get('beschreibung', '') }}">
 <label for="wohneinheit">Wohneinheit (optional)</label>
 <select id="wohneinheit" name="wohneinheit"><option value="">Ganze Immobilie</option>{% for e in einheiten %}

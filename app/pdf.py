@@ -1,5 +1,4 @@
 """PDF der Einzelabrechnung (reportlab, Standardschrift Helvetica, unkomprimiert und deterministisch)."""
-from datetime import timedelta
 from io import BytesIO
 
 from reportlab.lib import colors
@@ -14,6 +13,7 @@ from reportlab.platypus import (BaseDocTemplate, CondPageBreak, Frame, NextPageT
 
 from . import belege_anhang
 from .abrechnung import schaetzung_zeile
+from .anschreiben import anschreiben_daten
 from .formatting import format_date, format_eur
 from .mietkonto import MONATE
 from .vermieter import iban_gruppen
@@ -23,12 +23,6 @@ MONATSAUFSTELLUNG_ENTFALLEN = 'Die Monatsaufstellung entfällt, weil sich die Za
 
 def _esc(text):
     return str(text).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
-
-
-def _absaetze(text, jahr, stil):
-    text = text.replace('{jahr}', str(jahr))
-    return [Paragraph(_esc(block.strip()).replace('\n', '<br/>'), stil)
-            for block in text.replace('\r', '').split('\n\n') if block.strip()]
 
 
 def _fuss_zeilen(vermieter):
@@ -96,35 +90,26 @@ def _seitenzaehler(fuss_seite1):
     return SeitenCanvas
 
 
-def _anschreiben(jahr, v, vermieter, heute, ergebnis_text, stile):
+def _anschreiben(daten, stile):
     normal = stile['Normal']
-    vm = vermieter
-    i = v['immobilie']
-    fett = f'<b>Nebenkostenabrechnung {jahr} – {_esc(v["einheit"])}, {_esc(i["strasse"])}</b>'
-    nachname = v['nachname']
-    teile = [Paragraph(_esc(f'{vm["name"]} · {vm["strasse"]} · {vm["plz"]} {vm["ort"]}'), stile['BodyText']),
-             Spacer(1, 6 * mm),
-             Paragraph(_esc(f'{v["vorname"]} {nachname}'), normal), Paragraph(_esc(i['strasse']), normal),
-             Paragraph(_esc(v['einheit']), normal), Paragraph(_esc(f'{i["plz"]} {i["ort"]}'), normal),
-             Spacer(1, 8 * mm), Paragraph(heute.strftime('%d.%m.%Y'), stile['Datum']), Spacer(1, 8 * mm),
-             Paragraph(fett, normal), Spacer(1, 6 * mm),
-             Paragraph(_esc(f'Guten Tag {v["vorname"]} {nachname},'), normal), Spacer(1, 3 * mm)]
-    for p in _absaetze(vm['anschreiben_text'], jahr, normal):
-        teile += [p, Spacer(1, 3 * mm)]
-    saldo = v['saldo_cent']
-    if saldo > 0:
-        faellig = (heute + timedelta(days=vm['zahlungsfrist_tage'])).strftime('%d.%m.%Y')
-        konto = ', '.join(x for x in (vm['kontoinhaber'], iban_gruppen(vm['iban']), vm['bank']) if x)
-        ergebnis = (f'Aus der Abrechnung ergibt sich eine Nachzahlung von {format_eur(saldo)}. Bitte überweisen Sie '
-                    f'den Betrag bis zum {faellig} auf folgendes Konto: {konto}, '
-                    f'Verwendungszweck „NK {jahr} {nachname}“.')
-    elif saldo < 0:
-        ergebnis = (f'Aus der Abrechnung ergibt sich ein Guthaben von {format_eur(-saldo)}. '
-                    'Wir überweisen Ihnen den Betrag in den nächsten Tagen.')
-    else:
-        ergebnis = 'Die Abrechnung ist ausgeglichen; es ist nichts zu zahlen.'
-    teile += [Paragraph(_esc(ergebnis), normal), Spacer(1, 6 * mm), Paragraph('Mit freundlichen Grüßen', normal),
-              Spacer(1, 10 * mm), Paragraph(_esc(vm['name']), normal), PageBreak()]
+    teile = [Paragraph(_esc(daten['absender_zeile']), stile['BodyText']), Spacer(1, 4 * mm)]
+    teile += [Paragraph(_esc(z), normal) for z in daten['empfaenger']]
+    teile += [Spacer(1, 6 * mm), Paragraph(_esc(daten['ort_datum']), stile['Datum']), Spacer(1, 6 * mm),
+              Paragraph(f'<b>{_esc(daten["betreff"])}</b>', normal), Spacer(1, 5 * mm),
+              Paragraph(_esc(daten['anrede']), normal), Spacer(1, 3 * mm)]
+    for absatz in daten['einleitung']:
+        teile += [Paragraph(_esc(absatz).replace('\n', '<br/>'), normal), Spacer(1, 3 * mm)]
+    zeilen = [[a, b] for a, b in daten['uebersicht']] + [[daten['ergebnis_label'], daten['ergebnis_betrag']]]
+    tab = Table(zeilen, colWidths=[110 * mm, 40 * mm], hAlign='LEFT')
+    tab.setStyle(TableStyle([('ALIGN', (1, 0), (1, -1), 'RIGHT'), ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+                             ('LINEABOVE', (0, -1), (-1, -1), 0.75, colors.black),
+                             ('LINEBELOW', (0, 0), (-1, -2), 0.25, colors.grey)]))
+    teile += [tab, Spacer(1, 4 * mm), Paragraph(_esc(daten['zahlung']), normal)]
+    if daten['konto']:
+        teile += [Paragraph(_esc(f'{k}: {w}'), normal) for k, w in daten['konto']]
+    teile += [Spacer(1, 3 * mm), Paragraph(_esc(daten['belegeinsicht']), normal), Spacer(1, 5 * mm),
+              Paragraph(_esc(daten['abschluss']), normal), Spacer(1, 8 * mm),
+              Paragraph(_esc(daten['vermieter_name']), normal), PageBreak()]
     return teile
 
 
@@ -133,7 +118,7 @@ def _belegliste(belege, stile):
     if not belege:
         return teile + [Paragraph('Keine Belege vorhanden.', stile['Normal'])]
     klein = ParagraphStyle('BelegKlein', parent=stile['Normal'], fontSize=7, leading=8.5)
-    zeilen = [['Anlage', 'Datum', 'Kostenart', 'Lieferant/Beschreibung', 'Betrag', 'Zuordnung', 'Datei', 'Status']]
+    zeilen = [['Anlage', 'Datum', 'Kostenart', 'Rechnungssteller/Beschreibung', 'Betrag', 'Zuordnung', 'Datei', 'Status']]
     for b in belege:
         zeilen.append([f'Anlage {b["nr"]}' if b['nr'] else '–', format_date(b['datum']),
                        Paragraph(_esc(b['kostenart']), klein), Paragraph(_esc(b['text']), klein),
@@ -148,7 +133,7 @@ def _belegliste(belege, stile):
 
 
 def erzeuge(jahr, a, v, status, schluessel_namen, ergebnis_text, schaetzungen=(), vermieter=None, heute=None,
-            monate=None, belege=None, anlagen=(), dunkel=False):
+            monate=None, belege=None, anlagen=(), tabelle=None, mietertage=None, dunkel=False):
     """monate: Liste (Monat, Soll, Ist) oder None (dann steht der Entfall-Satz); nur mit v['vorauszahlung_ist_cent'].
     belege: None (kein Anhang) oder Zeilen der Belegliste (belege_anhang.sammle); anlagen: Seiten der angehängten Dateien.
     dunkel: Bildschirmfassung mit Ebenen Bildschirm/Druck (pdf_ebenen); sonst unverändert hell ohne Ebenen."""
@@ -179,24 +164,35 @@ def erzeuge(jahr, a, v, status, schluessel_namen, ergebnis_text, schaetzungen=()
     kopf_tabelle = Table([[Paragraph(f'<b>{k}</b>', normal), Paragraph(_esc(w), normal)] for k, w in kopf],
                          colWidths=[44 * mm, 130 * mm])
     kopf_tabelle.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP')]))
-    zeilen = [['Kostenart', 'Gesamtkosten', 'Schlüssel', 'Rechenweg', 'Betrag']]
-    for p in v['positionen']:
-        zeilen.append([Paragraph(_esc(p['name']), klein), format_eur(p['gesamt_cent']),
-                       Paragraph(_esc(p.get('schluessel_name') or schluessel_namen[p['schluessel']]), klein),
-                       Paragraph(_esc(p['anteil_text'] or '–')
-                                 + (f'<br/>{_esc(p["erlaeuterung"])}' if p.get('erlaeuterung') else ''), klein), format_eur(p['betrag_cent'])])
-    tabelle = Table(zeilen, colWidths=[34 * mm, 26 * mm, 28 * mm, 60 * mm, 26 * mm], repeatRows=1)
-    tabelle.setStyle(TableStyle([
-        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'), ('FONTSIZE', (0, 0), (-1, -1), 8),
+    mini = ParagraphStyle('KostenKlein', parent=klein, fontSize=6.5, leading=8)
+    mini_fett = ParagraphStyle('KostenKopf', parent=mini, fontName='Helvetica-Bold')
+    mini_rechts = ParagraphStyle('KostenRechts', parent=mini, alignment=TA_RIGHT)
+    kopf_zeile = [Paragraph(t, mini_fett) for t in ('Kostenart', 'Gesamt', 'Verteilerschlüssel', 'Gesamtwert',
+                                                    'Wert Mieter', 'Einheit', 'Kosten Mieter', 'Bemerkung')]
+    zeilen = [kopf_zeile]
+    for z in tabelle['zeilen']:
+        zeilen.append([Paragraph(_esc(z['name']), mini), Paragraph(format_eur(z['gesamt_cent']), mini_rechts),
+                       Paragraph(_esc(z['schluessel_name']), mini), Paragraph(_esc(z['gesamtwert']), mini_rechts),
+                       Paragraph(_esc(z['wert_mieter']), mini_rechts), Paragraph(_esc(z['masseinheit']), mini),
+                       Paragraph(format_eur(z['kosten_cent']), mini_rechts), Paragraph(_esc(z['bemerkung']), mini)])
+    zeilen.append([Paragraph('Summe', mini_fett), Paragraph(f'<b>{format_eur(tabelle["summe_gesamt_cent"])}</b>', mini_rechts),
+                   '', '', '', '', Paragraph(f'<b>{format_eur(tabelle["summe_kosten_cent"])}</b>', mini_rechts), ''])
+    tab = Table(zeilen, colWidths=[22 * mm, 20 * mm, 28 * mm, 17 * mm, 17 * mm, 15 * mm, 20 * mm, 35 * mm], repeatRows=1)
+    tab.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#e1e6e4')), ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-        ('ALIGN', (1, 0), (1, -1), 'RIGHT'), ('ALIGN', (4, 0), (4, -1), 'RIGHT'),
-        ('LINEBELOW', (0, 0), (-1, -1), 0.25, colors.grey)]))
+        ('LEFTPADDING', (0, 0), (-1, -1), 2), ('RIGHTPADDING', (0, 0), (-1, -1), 2),
+        ('LINEBELOW', (0, 0), (-1, -1), 0.25, colors.grey), ('LINEABOVE', (0, -1), (-1, -1), 0.75, colors.black)]))
     teile = [NextPageTemplate('weitere')]
     if vermieter is not None:
-        teile += _anschreiben(jahr, dict(v, immobilie=i), vermieter, heute, ergebnis_text, stile)
+        teile += _anschreiben(anschreiben_daten(jahr, v, i, vermieter, heute, tabelle['summe_kosten_cent']), stile)
     teile += [Paragraph(titel, stile['Title']), kopf_tabelle, Spacer(1, 6 * mm)]
     if v['positionen']:
-        teile.append(tabelle)
+        teile += [Paragraph(f'Abrechnungszeitraum: {format_date(v["von"])} – {format_date(v["bis"])}, '
+                            f'Abrechnungstage: {mietertage} von {a["jahrestage"]}', normal), Spacer(1, 2 * mm), tab,
+                  Spacer(1, 4 * mm), Paragraph('<b>Rechenweg</b>', normal)]
+        teile += [Paragraph(_esc(f'{p["name"]}: {p["anteil_text"] or "–"}')
+                            + (f'<br/>{_esc(p["erlaeuterung"])}' if p.get('erlaeuterung') else ''), klein)
+                  for p in v['positionen']]
     else:
         teile.append(Paragraph(f'Für {jahr} sind keine umlagefähigen Kosten erfasst.', normal))
     if schaetzungen:

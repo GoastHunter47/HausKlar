@@ -5,11 +5,15 @@
 <p><a href="{{ url_for('main.immobilie_detail', id=einheit.immobilie_id) }}">Zurück zur Immobilie {{ einheit.immobilie_bezeichnung }}</a></p>
 {% if zaehler %}
 <div class="table-wrap"><table id="zaehler-liste">
-<thead><tr><th>Art</th><th>Nummer</th><th>Letzte Ablesung</th><th></th></tr></thead>
+<thead><tr><th>Kürzel</th><th>Art</th><th>Nummer</th><th>Einheit</th><th>Standort</th><th>Prüfziffer</th><th>Letzte Ablesung</th><th></th></tr></thead>
 <tbody>{% for z in zaehler %}
-<tr><td data-label="Art">{{ art_name(z.art) }}</td>
+<tr><td data-label="Kürzel">{{ kuerzel(z.art) }}</td>
+<td data-label="Art">{{ art_name(z.art) }}</td>
 <td data-label="Nummer">{{ z.nummer }}{% if z.ausgebaut %} <span class="ausgebaut">ausgebaut</span>{% endif %}</td>
-<td data-label="Letzte Ablesung">{% if z.letzte_datum %}{{ z.letzte_datum | datum }}: {{ z.letzte_stand | stand(z.art) }}{% else %}–{% endif %}</td>
+<td data-label="Einheit">{{ einheit_anzeige(z) }}</td>
+<td data-label="Standort">{{ z.standort or '' }}</td>
+<td data-label="Prüfziffer">{{ z.pruefziffer or '' }}</td>
+<td data-label="Letzte Ablesung">{% if z.letzte_datum %}{{ z.letzte_datum | datum }}: {{ z.letzte_stand | stand(z.art, z.einheit) }}{% else %}–{% endif %}</td>
 <td><a class="ablesungen-link" href="{{ url_for('main.zaehler_detail', id=z.id) }}">Ablesungen</a></td></tr>{% endfor %}</tbody></table></div>
 {% else %}<p>Noch keine Zähler erfasst.</p>{% endif %}
 {% if archiviert %}<p class="hinweis" id="archiv-hinweis">Die Wohneinheit oder Immobilie ist archiviert; Zähler sind schreibgeschützt.</p>
@@ -18,8 +22,11 @@
 {% if fehler %}<div id="zaehler-fehler" class="fehler" role="alert">{{ fehler }}</div>{% endif %}
 <form method="post" novalidate>
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<label for="zaehler_art">Art</label><select id="zaehler_art" name="zaehler_art">{% for key, (name, einheit_name) in arten.items() %}<option value="{{ key }}"{% if form.get('zaehler_art') == key %} selected{% endif %}>{{ name }} ({{ einheit_name }})</option>{% endfor %}</select>
+<label for="zaehler_art">Art</label><select id="zaehler_art" name="zaehler_art">{% for key, (name, _) in arten.items() %}<option value="{{ key }}"{% if form.get('zaehler_art') == key %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+<label for="zaehler_einheit">Einheit</label><select id="zaehler_einheit" name="zaehler_einheit"><option value=""{% if not form.get('zaehler_einheit') %} selected{% endif %}>Standard der Art</option>{% for key, anzeige in einheiten.items() %}<option value="{{ key }}"{% if form.get('zaehler_einheit') == key %} selected{% endif %}>{{ anzeige }}</option>{% endfor %}</select>
 <label for="zaehler_nummer">Zählernummer</label><input id="zaehler_nummer" name="zaehler_nummer" maxlength="50" value="{{ form.get('zaehler_nummer', '') }}" required>
+<label for="zaehler_standort">Standort</label><input id="zaehler_standort" name="zaehler_standort" maxlength="{{ max_standort }}" value="{{ form.get('zaehler_standort', '') }}">
+<label for="zaehler_pruefziffer">Prüfziffer / HK-Bewertung</label><input id="zaehler_pruefziffer" name="zaehler_pruefziffer" maxlength="{{ max_pruefziffer }}" value="{{ form.get('zaehler_pruefziffer', '') }}">
 <button id="zaehler-speichern" type="submit">{{ icon('save') }}Speichern</button>
 </form>
 {% endif %}

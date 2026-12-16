@@ -100,7 +100,7 @@ def test_auswahl_zuordnung_und_erlaeuterung(client):
     assert r.status_code == 400
     # Einzelabrechnung, Übersicht und PDF
     html = client.get(f'/vertraege/{vid}/abrechnung?jahr=2026').get_data(as_text=True)
-    assert 'Garten: 3 von 4 Anteilen, 365/365 Tage' in html and 'Nach Gartenanteilen.' in html
+    assert 'data-label="Gesamtwert">4<' in html and 'data-label="Wert Mieter">3<' in html and 'data-label="Einheit">Anteile<' in html
     assert 'Guthaben' in html or 'Nachzahlung' in html
     assert 'Garten' in client.get(f'/immobilien/{iid}/abrechnung?jahr=2026').get_data(as_text=True)
     pdf = client.get(f'/vertraege/{vid}/abrechnung.pdf?jahr=2026')
