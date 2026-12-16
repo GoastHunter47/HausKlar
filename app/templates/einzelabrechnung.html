@@ -42,6 +42,7 @@
 <p>Gezahlte Vorauszahlungen (Ist): <strong id="summe-vorauszahlungen-ist">{% if v.get('vorauszahlung_ist_cent') is none %}–{% else %}{{ v.vorauszahlung_ist_cent | eur }}{% endif %}</strong></p>
 {% if (v.get('fehlbetrag_cent') or 0) > 0 %}<p class="hinweis" id="vorauszahlung-fehlt-hinweis">Es fehlen Vorauszahlungen in Höhe von {{ v.fehlbetrag_cent | eur }}.</p>{% endif %}
 <p>Ergebnis: <strong id="ergebnis" class="betrag">{{ ergebnis_text(v.saldo_cent, ': ') }}</strong></p>
+{% if nv_satz %}<p id="neue-vorauszahlung-satz">{{ nv_satz }}</p>{% endif %}
 {% if vorschlag is not none %}
 <section id="vorauszahlung-vorschlag">
 <h2>Neue Vorauszahlung</h2>

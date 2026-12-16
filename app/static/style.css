@@ -340,3 +340,6 @@ body{padding-bottom:calc(var(--fussleiste-hoehe) + 2.5rem + env(safe-area-inset-
 }
 #zaehler-liste td:last-child{white-space:nowrap}
 #zaehler-liste .zaehler-bearbeiten{margin-left:.75rem}
+#rechenweg{background:var(--weiss);border:1px solid var(--rand);border-radius:var(--radius);margin:1rem 0}
+#rechenweg>summary{cursor:pointer;padding:.6rem .8rem;font-weight:600}
+#rechenweg>:not(summary){margin-left:.8rem;margin-right:.8rem}

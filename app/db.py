@@ -270,6 +270,24 @@ def migrate_zaehler(db):
             db.execute(f'ALTER TABLE zaehler ADD COLUMN {spalte} TEXT')
 
 
+def migrate_neue_vorauszahlung(db):
+    """Legt die Tabellen für die ausgewiesene neue Vorauszahlung an (rein additiv); idempotent."""
+    db.executescript('''
+CREATE TABLE IF NOT EXISTS nk_neue_vorauszahlung_option(
+    immobilie_id INTEGER NOT NULL REFERENCES immobilie(id),
+    jahr INTEGER NOT NULL,
+    aktiv INTEGER NOT NULL DEFAULT 0 CHECK (aktiv IN (0, 1)),
+    PRIMARY KEY(immobilie_id, jahr)
+);
+CREATE TABLE IF NOT EXISTS nk_neue_vorauszahlung_betrag(
+    immobilie_id INTEGER NOT NULL REFERENCES immobilie(id),
+    jahr INTEGER NOT NULL,
+    vertrag_id INTEGER NOT NULL REFERENCES mietvertrag(id),
+    betrag_cent INTEGER NOT NULL CHECK (betrag_cent >= 0),
+    PRIMARY KEY(immobilie_id, jahr, vertrag_id)
+);''')
+
+
 def init_schema(path):
     with sqlite3.connect(path) as db:
         db.executescript(SCHEMA)
@@ -279,6 +297,7 @@ def init_schema(path):
         migrate_weg_mea(db)
         migrate_gesamtwerte(db)
         migrate_zaehler(db)
+        migrate_neue_vorauszahlung(db)
 
 
 def get_db():

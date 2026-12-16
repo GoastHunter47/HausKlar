@@ -102,9 +102,10 @@ def test_auswahl_zuordnung_und_erlaeuterung(client):
     html = client.get(f'/vertraege/{vid}/abrechnung?jahr=2026').get_data(as_text=True)
     assert 'data-label="Gesamtwert">4<' in html and 'data-label="Wert Mieter">3<' in html and 'data-label="Einheit">Anteile<' in html
     assert 'Guthaben' in html or 'Nachzahlung' in html
-    assert 'Garten' in client.get(f'/immobilien/{iid}/abrechnung?jahr=2026').get_data(as_text=True)
+    uebersicht = client.get(f'/immobilien/{iid}/abrechnung?jahr=2026').get_data(as_text=True)
+    assert 'Garten: 3 von 4 Anteilen' in uebersicht and 'Nach Gartenanteilen.' in uebersicht
     pdf = client.get(f'/vertraege/{vid}/abrechnung.pdf?jahr=2026')
-    assert pdf.status_code == 200 and b'Garten: 3 von 4 Anteilen' in pdf.data and b'Nach Gartenanteilen.' in pdf.data
+    assert pdf.status_code == 200 and b'Garten' in pdf.data and b'Rechenweg' not in pdf.data
 
 
 def test_fehlender_anteil_spaetere_einheit(client):

@@ -21,6 +21,7 @@
 !app/immobilien_icons.py
 !app/kosten.py
 !app/mietkonto.py
+!app/neue_vorauszahlung.py
 !app/pdf.py
 !app/pdf_ebenen.py
 !app/rechtspruefung.py

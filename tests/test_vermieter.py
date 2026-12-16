@@ -103,7 +103,7 @@ def test_anschreiben_nachzahlung(client):
         assert erwartet in text, erwartet
     assert text.index('Sehr geehrte/r') < text.index('Abrechnungszeitraum 01.01.–31.12.2026')
     assert text.count('Bankverbindung:') == 1
-    assert 'Rechenweg' in text and '{jahr}' not in text
+    assert 'Rechenweg' not in text and '{jahr}' not in text
 
 
 def test_anschreiben_guthaben_und_ausgeglichen(client):
@@ -121,16 +121,14 @@ def test_monatstabelle_und_entfall(client):
     iid, vid = aufbau(client)
     speichern(client)
     daten, text = pdf(client, vid)
-    assert 'Vorauszahlungen je Monat' in text and 'Januar 100,00 € 100,00 € Februar 100,00 € 75,00 € März 100,00 € 0,00 € Summe 300,00 € 175,00 €' in text
-    assert 'Die Monatsaufstellung entfällt' not in text
+    assert 'Vorauszahlungen je Monat' not in text and 'Januar' not in text and 'Rechenweg' not in text
+    assert 'Gezahlte Vorauszahlungen (Ist): 175,00 €' in text
     # Zahlung nach Festschreibung: Fassung stimmt nicht mehr mit den Zahlungsdaten überein
     post(client, f'/immobilien/{iid}/abrechnung/festschreiben', {'jahr': '2026'},
          form_path=f'/immobilien/{iid}/abrechnung?jahr=2026')
-    assert 'Die Monatsaufstellung entfällt' not in pdf(client, vid)[1]
     assert zahle(client, vid, '2026-03-05', '300,00').status_code == 302
     _, text = pdf(client, vid)
-    assert 'Die Monatsaufstellung entfällt, weil sich die Zahlungsdaten seit der Festschreibung geändert haben.' in text
-    assert 'Januar' not in text and 'Summe Kostenanteil' in text
+    assert 'Die Monatsaufstellung' not in text and 'Januar' not in text and 'Summe Kostenanteil' in text
 
 
 def test_determinismus_und_keine_belegdateien(client):

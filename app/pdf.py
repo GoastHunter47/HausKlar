@@ -18,8 +18,6 @@ from .formatting import format_date, format_eur
 from .mietkonto import MONATE
 from .vermieter import iban_gruppen
 
-MONATSAUFSTELLUNG_ENTFALLEN = 'Die Monatsaufstellung entfällt, weil sich die Zahlungsdaten seit der Festschreibung geändert haben.'
-
 
 def _esc(text):
     return str(text).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
@@ -133,9 +131,8 @@ def _belegliste(belege, stile):
 
 
 def erzeuge(jahr, a, v, status, schluessel_namen, ergebnis_text, schaetzungen=(), vermieter=None, heute=None,
-            monate=None, belege=None, anlagen=(), tabelle=None, mietertage=None, dunkel=False):
-    """monate: Liste (Monat, Soll, Ist) oder None (dann steht der Entfall-Satz); nur mit v['vorauszahlung_ist_cent'].
-    belege: None (kein Anhang) oder Zeilen der Belegliste (belege_anhang.sammle); anlagen: Seiten der angehängten Dateien.
+            belege=None, anlagen=(), tabelle=None, mietertage=None, dunkel=False, nv_satz=None):
+    """belege: None (kein Anhang) oder Zeilen der Belegliste (belege_anhang.sammle); anlagen: Seiten der angehängten Dateien.
     dunkel: Bildschirmfassung mit Ebenen Bildschirm/Druck (pdf_ebenen); sonst unverändert hell ohne Ebenen."""
     stile = getSampleStyleSheet()
     normal, klein = stile['Normal'], stile['BodyText']
@@ -189,28 +186,13 @@ def erzeuge(jahr, a, v, status, schluessel_namen, ergebnis_text, schaetzungen=()
     if v['positionen']:
         teile += [Paragraph(f'Abrechnungszeitraum: {format_date(v["von"])} – {format_date(v["bis"])}, '
                             f'Abrechnungstage: {mietertage} von {a["jahrestage"]}', normal), Spacer(1, 2 * mm), tab,
-                  Spacer(1, 4 * mm), Paragraph('<b>Rechenweg</b>', normal)]
-        teile += [Paragraph(_esc(f'{p["name"]}: {p["anteil_text"] or "–"}')
-                            + (f'<br/>{_esc(p["erlaeuterung"])}' if p.get('erlaeuterung') else ''), klein)
-                  for p in v['positionen']]
+                  Spacer(1, 4 * mm)]
     else:
         teile.append(Paragraph(f'Für {jahr} sind keine umlagefähigen Kosten erfasst.', normal))
     if schaetzungen:
         teile += [Spacer(1, 4 * mm), Paragraph('<b>Geschätzte Zählerstände</b>', normal)]
         teile += [Paragraph(_esc(schaetzung_zeile(sz)), klein) for sz in schaetzungen]
     ist = v.get('vorauszahlung_ist_cent')
-    teile += [Spacer(1, 6 * mm), Paragraph('<b>Vorauszahlungen je Monat</b>', normal), Spacer(1, 2 * mm)]
-    if monate is None:
-        teile.append(Paragraph(MONATSAUFSTELLUNG_ENTFALLEN, klein))
-    else:
-        zeilen_m = [['Monat', 'Soll', 'Ist']] + [[m, format_eur(so), format_eur(i_)] for m, so, i_ in monate]
-        zeilen_m.append(['Summe', format_eur(sum(m[1] for m in monate)), format_eur(sum(m[2] for m in monate))])
-        tm = Table(zeilen_m, colWidths=[50 * mm, 30 * mm, 30 * mm], repeatRows=1, hAlign='LEFT')
-        tm.setStyle(TableStyle([
-            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'), ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 0), (-1, -1), 8), ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#e1e6e4')),
-            ('ALIGN', (1, 0), (-1, -1), 'RIGHT'), ('LINEBELOW', (0, 0), (-1, -1), 0.25, colors.grey)]))
-        teile.append(tm)
     teile += [Spacer(1, 6 * mm),
               Paragraph(f'Summe Kostenanteil: {format_eur(v["anteil_cent"])}', normal),
               Paragraph(f'Summe Vorauszahlungen (Soll): {format_eur(v["vorauszahlung_cent"])}', normal),
@@ -220,6 +202,8 @@ def erzeuge(jahr, a, v, status, schluessel_namen, ergebnis_text, schaetzungen=()
         teile.append(Paragraph(f'Es fehlen Vorauszahlungen in Höhe von {format_eur(v["fehlbetrag_cent"])}.', normal))
     teile += [Spacer(1, 2 * mm),
               Paragraph(f'<b>Ergebnis: {ergebnis_text(v["saldo_cent"], ": ")}</b>', normal)]
+    if nv_satz:
+        teile += [Spacer(1, 4 * mm), Paragraph(_esc(nv_satz), normal)]
     if belege is not None:
         teile += _belegliste(belege, stile)
     doc.build(teile, canvasmaker=_seitenzaehler(fuss))

@@ -6,7 +6,7 @@ from datetime import datetime, date
 from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, send_file,
                    url_for)
 
-from . import abrechnung, anschreiben, auth, beleganteile, belege_anhang, dateien, immobilien_icons, mietkonto, pdf, rechtspruefung, umlage_beschreibung, vermieter as vermieter_daten
+from . import abrechnung, anschreiben, auth, beleganteile, belege_anhang, dateien, immobilien_icons, mietkonto, neue_vorauszahlung, pdf, rechtspruefung, umlage_beschreibung, vermieter as vermieter_daten
 from . import zaehler as zaehlerkatalog
 from .db import get_db
 from .kosten import EIGEN_NAME_MAX as KOSTENART_NAME_MAX, kostenarten_der_immobilie
@@ -1182,7 +1182,56 @@ def abrechnung_uebersicht(id):
     live = ctx['live']
     ctx['festschreibbar'] = (not immobilie['archiviert_am'] and live['fehler'] is None
                              and bool(live['kosten']) and bool(live['vertraege']))
+    ctx['rechenweg'] = rechenweg_daten(ctx['a'], jahr)
+    vertraege = live['vertraege'] if live['fehler'] is None else []
+    aktiv, gespeichert = neue_vorauszahlung.lade(get_db(), id, jahr)
+    betraege = neue_vorauszahlung.betrag_je_vertrag(vertraege, live.get('jahrestage'), gespeichert) if vertraege else {}
+    ctx['nv'] = {'aktiv': aktiv, 'vertraege': vertraege, 'felder': {i: input_cents(c) for i, c in betraege.items()},
+                 'gueltig_ab': formatting.format_date(neue_vorauszahlung.gueltig_ab(konto_heute()))}
     return render_template('abrechnung.html', immobilie=immobilie, jahr=jahr, **ctx)
+
+
+@bp.post('/immobilien/<int:id>/abrechnung/neue-vorauszahlung')
+def neue_vorauszahlung_speichern(id):
+    immobilie = one_or_404('SELECT * FROM immobilie WHERE id = ?', id)
+    if immobilie['archiviert_am']:
+        abort(409)
+    jahr = parse_int(request.form.get('jahr'))
+    if jahr is None or not 2000 <= jahr <= 2100:
+        abort(400)
+    live = abrechnung_daten(immobilie, jahr)
+    vertraege = live['vertraege'] if live['fehler'] is None else []
+    standard = neue_vorauszahlung.betrag_je_vertrag(vertraege, live.get('jahrestage'), {})
+    neu = {}
+    for v in vertraege:
+        text = request.form.get(f'betrag-{v["id"]}')
+        cent = parse_cents(text) if text is not None and text.strip() else standard[v['id']]
+        if cent is None or cent < 0:
+            flash(f'Ungültiger Betrag für {v["vorname"]} {v["nachname"]}.')
+            return redirect(url_for('main.abrechnung_uebersicht', id=id, jahr=jahr))
+        neu[v['id']] = cent
+    db = get_db()
+    with db:
+        db.execute('INSERT INTO nk_neue_vorauszahlung_option(immobilie_id, jahr, aktiv) VALUES (?, ?, ?) '
+                   'ON CONFLICT(immobilie_id, jahr) DO UPDATE SET aktiv = excluded.aktiv',
+                   (id, jahr, 1 if request.form.get('neue_vorauszahlung') else 0))
+        for vid, cent in neu.items():
+            db.execute('INSERT INTO nk_neue_vorauszahlung_betrag(immobilie_id, jahr, vertrag_id, betrag_cent) '
+                       'VALUES (?, ?, ?, ?) ON CONFLICT(immobilie_id, jahr, vertrag_id) DO UPDATE SET '
+                       'betrag_cent = excluded.betrag_cent', (id, jahr, vid, cent))
+    flash('Neue Vorauszahlung gespeichert.')
+    return redirect(url_for('main.abrechnung_uebersicht', id=id, jahr=jahr))
+
+
+def rechenweg_daten(a, jahr):
+    """Je Vertrag: Rechenweg (Positionen) und Vorauszahlungen je Monat (None, wenn nicht zur Abrechnung passend)."""
+    if a['fehler'] is not None:
+        return []
+    ergebnis = []
+    for v in a['vertraege']:
+        vertrag = get_db().execute('SELECT * FROM mietvertrag WHERE id = ?', (v['id'],)).fetchone()
+        ergebnis.append({'v': v, 'monate': monatsaufstellung(vertrag, jahr, v) if vertrag else None})
+    return ergebnis
 
 
 def pruefung_ergebnis(immobilie, jahr):
@@ -1273,6 +1322,17 @@ def einzelabrechnung_kontext(id):
     return dict(immobilie=immobilie, jahr=jahr, v=eintrag, vertrag=vertrag, schaetzungen=schaetzungen, **ctx)
 
 
+def neue_vorauszahlung_satz(immobilie, jahr, a, eintrag):
+    """Satz zur neuen Vorauszahlung oder None, wenn die Option inaktiv ist."""
+    if a['fehler'] is not None or eintrag is None:
+        return None
+    aktiv, gespeichert = neue_vorauszahlung.lade(get_db(), immobilie['id'], jahr)
+    if not aktiv:
+        return None
+    cent = gespeichert.get(eintrag['id'], neue_vorauszahlung.vorschlag_cent(eintrag, a['jahrestage']))
+    return neue_vorauszahlung.satz(konto_heute(), cent)
+
+
 def vorauszahlung_vorschlag(vertrag, a, eintrag):
     """Vorschlag (Cent) oder None: nur bei fehlerfreier Abrechnung und Vertrag über den aktuellen Monat hinaus."""
     if a['fehler'] is not None or eintrag is None:
@@ -1297,6 +1357,7 @@ def vertrag_abrechnung(id):
                                           tabelle['summe_kosten_cent']) if vm and ctx['v'] else None
     return render_template('einzelabrechnung.html', pruefung=pruefung, tabelle=tabelle, mietertage=tage, brief=brief,
                            bemerkung_max=BEMERKUNG_MAX, vorschlag=vorschlag, vermieter_vorhanden=vm is not None, aktuell=aktuell,
+                           nv_satz=neue_vorauszahlung_satz(ctx['immobilie'], ctx['jahr'], ctx['a'], ctx['v']),
                            va_archiviert=archiviert, va_betrag=input_cents(vorschlag) if vorschlag is not None else '',
                            **ctx)
 
@@ -1363,10 +1424,11 @@ def vertrag_abrechnung_pdf(id):
                                                vertrag['wohneinheit_id'], vertrag['einheit'], ctx['jahr'])
     inhalt = pdf.erzeuge(ctx['jahr'], ctx['a'], ctx['v'], ctx['status'], SCHLUESSEL_NAMEN, ergebnis_text,
                           ctx['schaetzungen'], vermieter_daten.lade(), konto_heute(),
-                          monatsaufstellung(ctx['vertrag'], ctx['jahr'], ctx['v']), belege, anlagen,
+                          belege, anlagen,
                           abrechnung.kostentabelle(ctx['v'], SCHLUESSEL_NAMEN, lade_bemerkungen(id, ctx['jahr'])),
                           abrechnung.mietertage(ctx['vertrag']['beginn'], ctx['vertrag']['ende'], ctx['jahr'])[0],
-                          dunkel=request.args.get('modus') == 'dunkel')
+                          dunkel=request.args.get('modus') == 'dunkel',
+                          nv_satz=neue_vorauszahlung_satz(ctx['immobilie'], ctx['jahr'], ctx['a'], ctx['v']))
     return Response(inhalt, mimetype='application/pdf', headers={
         'Content-Disposition': f'attachment; filename="nebenkostenabrechnung-{ctx["jahr"]}-vertrag-{id}.pdf"',
         'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'})

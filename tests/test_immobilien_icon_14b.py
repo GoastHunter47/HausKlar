@@ -132,4 +132,4 @@ def test_archivierte_immobilie_behaelt_icon(client, app):
 
 
 def test_fusszeile_version(client):
-    assert 'HausKlar 1.22.1' in client.get('/immobilien').get_data(as_text=True)
+    assert 'HausKlar 1.23.1' in client.get('/immobilien').get_data(as_text=True)

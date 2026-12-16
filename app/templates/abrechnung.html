@@ -3,6 +3,8 @@
 {% block content %}
 <h1 id="abrechnung-titel">Nebenkostenabrechnung: {{ immobilie.bezeichnung }} {{ jahr }}</h1>
 <p><a href="{{ url_for('main.immobilie_detail', id=immobilie.id) }}">Zurück zur Immobilie</a> · <a id="pruefung-oeffnen" href="{{ url_for('main.abrechnung_pruefung', id=immobilie.id, jahr=jahr) }}">Rechtsprüfung</a></p>
+<dl class="details" id="abrechnung-kopf"><dt>Immobilie</dt><dd>{{ immobilie.bezeichnung }}, {{ immobilie.strasse }}, {{ immobilie.plz }} {{ immobilie.ort }}</dd>
+<dt>Abrechnungszeitraum</dt><dd>01.01.–31.12.{{ jahr }}</dd></dl>
 <form id="jahr-auswahl" method="get" class="aktionen">
 <label for="jahr">Jahr</label><input id="jahr" name="jahr" inputmode="numeric" value="{{ jahr }}">
 <button type="submit">Anzeigen</button></form>
@@ -37,6 +39,28 @@
 <td class="ergebnis betrag" data-label="Ergebnis">{{ ergebnis_text(v.saldo_cent) }}</td>
 <td><a class="abrechnung-anzeigen" href="{{ url_for('main.vertrag_abrechnung', id=v.id, jahr=jahr) }}">Abrechnung</a></td></tr>{% endfor %}</tbody></table></div>
 {% endif %}
+{% endif %}
+<form id="neue-vorauszahlung-form" method="post" action="{{ url_for('main.neue_vorauszahlung_speichern', id=immobilie.id) }}">
+<h2>Neue Vorauszahlung</h2>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="jahr" value="{{ jahr }}">
+<p><input type="checkbox" id="neue-vorauszahlung" name="neue_vorauszahlung" value="1"{% if nv.aktiv %} checked{% endif %}>
+<label for="neue-vorauszahlung">Neue Vorauszahlung ausweisen</label></p>
+<p class="klein">Gültig ab {{ nv.gueltig_ab }}. Vorschlag: Kostenanteil ÷ 12, auf volle Euro aufgerundet.</p>
+{% if not nv.vertraege %}<p id="neue-vorauszahlung-keine">Keine Mietverträge</p>{% endif %}
+{% for v in nv.vertraege %}<p><label for="betrag-{{ v.id }}">{{ v.vorname }} {{ v.nachname }}, {{ v.einheit }} (EUR pro Monat)</label>
+<input type="text" inputmode="decimal" id="betrag-{{ v.id }}" name="betrag-{{ v.id }}" value="{{ nv.felder[v.id] }}"></p>{% endfor %}
+<p><button id="neue-vorauszahlung-speichern" type="submit">Speichern</button></p>
+</form>
+<details id="rechenweg"><summary>Rechenweg und Vorauszahlungen je Monat</summary>
+{% if not rechenweg %}<p>Keine Daten</p>{% endif %}
+{% for r in rechenweg %}<section class="rechenweg-vertrag"><h3>{{ r.v.vorname }} {{ r.v.nachname }}, {{ r.v.einheit }}</h3>
+<ul>{% for p in r.v.positionen %}<li>{{ p.name }}: {{ p.anteil_text or '–' }}{% if p.erlaeuterung %}<br>{{ p.erlaeuterung }}{% endif %}</li>{% endfor %}</ul>
+{% if r.monate is none %}<p class="klein">Keine Monatsaufstellung verfügbar.</p>{% else %}
+<div class="table-wrap"><table class="vorauszahlungen-monate"><thead><tr><th>Monat</th><th>Soll</th><th>Ist</th></tr></thead>
+<tbody>{% for m, so, ist in r.monate %}<tr><td data-label="Monat">{{ m }}</td><td class="betrag" data-label="Soll">{{ so | eur }}</td><td class="betrag" data-label="Ist">{{ ist | eur }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+</section>{% endfor %}
+</details>
+{% if a.fehler is none %}
 {% if festschreibbar %}
 <form id="festschreiben-form" method="post" action="{{ url_for('main.abrechnung_festschreiben', id=immobilie.id) }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="jahr" value="{{ jahr }}">
