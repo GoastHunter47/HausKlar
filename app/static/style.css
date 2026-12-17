@@ -283,9 +283,10 @@ details.jahr .table-wrap{padding:0 .4rem .4rem}
 #aktionsleiste a,#aktionsleiste a:visited{color:var(--farbe-sekundaer);border-color:var(--farbe-sekundaer)}
 #aktionsleiste a:hover,#aktionsleiste a:focus-visible,#aktionsleiste a:active{background:var(--sekundaer-hover-bg);color:var(--farbe-sekundaer)}
 #aktionsleiste a .icon{color:var(--farbe-sekundaer)}
-:root{--fussleiste-hoehe:30px}
+:root{--fussleiste-hoehe:3.25rem}
 #fusszeile{position:fixed;bottom:0;left:0;right:0;width:100%;box-sizing:border-box;z-index:50;display:flex;align-items:center;justify-content:center;min-height:var(--fussleiste-hoehe);margin:0;padding:.5rem 1rem calc(.5rem + env(safe-area-inset-bottom,0px));text-align:center;font-size:.8rem;line-height:1.2;color:var(--text-leise);background:var(--flaeche);border-top:1px solid var(--rand)}
-body{padding-bottom:calc(var(--fussleiste-hoehe) + 2.5rem + env(safe-area-inset-bottom,0px))}
+body{padding-bottom:calc(var(--fussleiste-hoehe) + env(safe-area-inset-bottom,0px))}
+main{padding-bottom:calc(var(--fussleiste-hoehe) + 1rem + env(safe-area-inset-bottom,0px))}
 @media print{#fusszeile{display:none}body{padding-bottom:0}}
 .anteil-feld[hidden],.anteil-leer[hidden]{display:none}
 .anteil-feld input{width:4.5rem}
