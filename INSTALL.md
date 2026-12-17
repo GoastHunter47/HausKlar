@@ -83,3 +83,23 @@ für eine Reproduktion ausgecheckt werden; .env, data/ und backups/ bleiben loka
 zeigt den Healthcheck. Plattenplatz und Sicherungen regelmäßig prüfen. Backups
 enthalten vertrauliche Daten und den Sitzungs-Schlüssel; geschützt und zusätzlich
 außerhalb der VM aufbewahren. Beispielkonfigurationen sind keine echten Zugänge.
+
+## Version und Updateprüfung
+
+Dieser Export hat Version **1.23.3** (v1.23.3).
+Die Version steht in VERSION, release.json und im OCI-Image-Label org.opencontainers.image.version.
+Das GitHub-Release verweist auf den bestätigten öffentlichen Export-Commit.
+
+```bash
+docker compose exec -T app python /app/ops/check-update.py
+```
+
+Die Prüfung meldet installed_version, latest_version und update_available als JSON.
+Sie installiert nichts und benötigt bei öffentlichen Repositories keinen Token.
+Netzfehler, Rate-Limits und fehlende öffentliche Releases werden als unbekannt gemeldet;
+sie bedeuten nicht, dass die Installation aktuell ist. Für regelmäßige Meldungen den
+Befehl über die eigene Betriebsüberwachung ausführen. Eine bestehende GUI-Updateanzeige
+muss GitHubs releases/latest und die installierte Anwendungsversion vergleichen.
+Bereits gebaute Container erhalten diese Dateien erst nach einem erneuten Build/Update.
+Ein GitHub-Release veröffentlicht kein fertiges Registry-Image. Für lokal gebaute Images
+weiterhin git pull, Build, Sicherung und Migration gemäß Anleitung ausführen.

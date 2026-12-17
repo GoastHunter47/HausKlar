@@ -108,7 +108,7 @@ def aufbau(client):
 def test_seite_pdf_und_vorschlag_nutzen_gesamtwert(client):
     iid, vid = aufbau(client)
     html = client.get(f'/vertraege/{vid}/abrechnung?jahr=2025').get_data(as_text=True)
-    assert 'id="summe-kosten-mieter">151,23 €' in html and '200,00' in html and 'HausKlar 1.23.2' in html
+    assert 'id="summe-kosten-mieter">151,23 €' in html and '200,00' in html and 'HausKlar 1.23.3' in html
     pdf = client.get(f'/vertraege/{vid}/abrechnung.pdf?jahr=2025')
     assert pdf.status_code == 200 and '151,23' in pdf_text(pdf.data)
 

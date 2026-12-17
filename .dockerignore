@@ -82,3 +82,7 @@
 !app/zaehler.py
 !requirements.txt
 !wsgi.py
+!VERSION
+!release.json
+!ops/
+!ops/check-update.py

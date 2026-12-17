@@ -1187,7 +1187,8 @@ def abrechnung_uebersicht(id):
     aktiv, gespeichert = neue_vorauszahlung.lade(get_db(), id, jahr)
     betraege = neue_vorauszahlung.betrag_je_vertrag(vertraege, live.get('jahrestage'), gespeichert) if vertraege else {}
     ctx['nv'] = {'aktiv': aktiv, 'vertraege': vertraege, 'felder': {i: input_cents(c) for i, c in betraege.items()},
-                 'gueltig_ab': formatting.format_date(neue_vorauszahlung.gueltig_ab(konto_heute()))}
+                 'gueltig_ab': formatting.format_date(neue_vorauszahlung.gueltig_ab(konto_heute())),
+                 'saetze': {v['id']: neue_vorauszahlung.satz(konto_heute(), betraege[v['id']]) for v in vertraege} if aktiv else {}}
     return render_template('abrechnung.html', immobilie=immobilie, jahr=jahr, **ctx)
 
 

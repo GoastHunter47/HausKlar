@@ -1,5 +1,9 @@
 FROM python:3.13-slim-bookworm@sha256:a5a7017efc5969e00ae2b91c8eb0631049a569652aa4ffc4501769049ae45c72
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+LABEL org.opencontainers.image.version="1.23.3"
+LABEL org.opencontainers.image.source="https://github.com/GoastHunter47/HausKlar"
+LABEL org.opencontainers.image.title="HausKlar"
+ENV APP_VERSION=1.23.3
 WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
@@ -79,6 +83,8 @@ COPY ["app/vermieter.py", "app/vermieter.py"]
 COPY ["app/views.py", "app/views.py"]
 COPY ["app/zaehler.py", "app/zaehler.py"]
 COPY ["wsgi.py", "wsgi.py"]
+COPY VERSION release.json /app/
+COPY ops/check-update.py /app/ops/check-update.py
 USER 10001:10001
 EXPOSE 8000
 CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "1", "app:create_app()"]

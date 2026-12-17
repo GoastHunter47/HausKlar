@@ -40,6 +40,9 @@
 <td><a class="abrechnung-anzeigen" href="{{ url_for('main.vertrag_abrechnung', id=v.id, jahr=jahr) }}">Abrechnung</a></td></tr>{% endfor %}</tbody></table></div>
 {% endif %}
 {% endif %}
+{% if nv.saetze %}<section id="neue-vorauszahlung-saetze">
+{% for v in nv.vertraege %}<p class="neue-vorauszahlung-satz" data-vertrag="{{ v.id }}"><strong>{{ v.vorname }} {{ v.nachname }}:</strong> {{ nv.saetze[v.id] }}</p>{% endfor %}
+</section>{% endif %}
 <form id="neue-vorauszahlung-form" method="post" action="{{ url_for('main.neue_vorauszahlung_speichern', id=immobilie.id) }}">
 <h2>Neue Vorauszahlung</h2>
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="jahr" value="{{ jahr }}">
