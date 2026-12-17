@@ -1189,7 +1189,8 @@ def abrechnung_uebersicht(id):
     ctx['nv'] = {'aktiv': aktiv, 'vertraege': vertraege, 'felder': {i: input_cents(c) for i, c in betraege.items()},
                  'gueltig_ab': formatting.format_date(neue_vorauszahlung.gueltig_ab(konto_heute())),
                  'saetze': {v['id']: neue_vorauszahlung.satz(konto_heute(), betraege[v['id']]) for v in vertraege
-                            if betraege[v['id']] != bisherige_vorauszahlung(v['id'])} if aktiv else {}}
+                            if neue_vorauszahlung.vertrag_aktiv(get_db(), v['id'], id, jahr)
+                            and betraege[v['id']] != bisherige_vorauszahlung(v['id'])}}
     return render_template('abrechnung.html', immobilie=immobilie, jahr=jahr, **ctx)
 
 
@@ -1214,9 +1215,7 @@ def neue_vorauszahlung_speichern(id):
         neu[v['id']] = cent
     db = get_db()
     with db:
-        db.execute('INSERT INTO nk_neue_vorauszahlung_option(immobilie_id, jahr, aktiv) VALUES (?, ?, ?) '
-                   'ON CONFLICT(immobilie_id, jahr) DO UPDATE SET aktiv = excluded.aktiv',
-                   (id, jahr, 1 if request.form.get('neue_vorauszahlung') else 0))
+        neue_vorauszahlung.speichere_immobilie(db, id, jahr, 1 if request.form.get('neue_vorauszahlung') else 0)
         for vid, cent in neu.items():
             db.execute('INSERT INTO nk_neue_vorauszahlung_betrag(immobilie_id, jahr, vertrag_id, betrag_cent) '
                        'VALUES (?, ?, ?, ?) ON CONFLICT(immobilie_id, jahr, vertrag_id) DO UPDATE SET '
@@ -1328,9 +1327,9 @@ def neue_vorauszahlung_satz(immobilie, jahr, a, eintrag):
     """Satz zur neuen Vorauszahlung oder None, wenn die Option inaktiv ist."""
     if a['fehler'] is not None or eintrag is None:
         return None
-    aktiv, gespeichert = neue_vorauszahlung.lade(get_db(), immobilie['id'], jahr)
-    if not aktiv:
+    if not neue_vorauszahlung.vertrag_aktiv(get_db(), eintrag['id'], immobilie['id'], jahr):
         return None
+    gespeichert = neue_vorauszahlung.lade(get_db(), immobilie['id'], jahr)[1]
     cent = gespeichert.get(eintrag['id'], neue_vorauszahlung.vorschlag_cent(eintrag, a['jahrestage']))
     if cent == bisherige_vorauszahlung(eintrag['id']):
         return None
@@ -1363,13 +1362,40 @@ def vertrag_abrechnung(id):
     tabelle = abrechnung.kostentabelle(ctx['v'], SCHLUESSEL_NAMEN, lade_bemerkungen(id, ctx['jahr'])) if ctx['v'] else None
     tage = abrechnung.mietertage(vertrag['beginn'], vertrag['ende'], ctx['jahr']) if ctx['v'] else None
     vm = vermieter_daten.lade()
+    nv_satz = neue_vorauszahlung_satz(ctx['immobilie'], ctx['jahr'], ctx['a'], ctx['v'])
     brief = anschreiben.anschreiben_daten(ctx['jahr'], ctx['v'], ctx['immobilie'], vm, konto_heute(),
-                                          tabelle['summe_kosten_cent']) if vm and ctx['v'] else None
+                                          tabelle['summe_kosten_cent'], nv_satz) if vm and ctx['v'] else None
+    nv_aktiv = neue_vorauszahlung.vertrag_aktiv(get_db(), id, ctx['immobilie']['id'], ctx['jahr'])
+    nv_betrag = None
+    if ctx['v'] is not None:
+        nv_betrag = neue_vorauszahlung.betrag_je_vertrag([ctx['v']], ctx['a']['jahrestage'],
+                                                         neue_vorauszahlung.lade(get_db(), ctx['immobilie']['id'],
+                                                                                 ctx['jahr'])[1])[id]
     return render_template('einzelabrechnung.html', pruefung=pruefung, tabelle=tabelle, mietertage=tage, brief=brief,
                            bemerkung_max=BEMERKUNG_MAX, vorschlag=vorschlag, vermieter_vorhanden=vm is not None, aktuell=aktuell,
-                           nv_satz=neue_vorauszahlung_satz(ctx['immobilie'], ctx['jahr'], ctx['a'], ctx['v']),
+                           nv_aktiv=nv_aktiv, nv_betrag=input_cents(nv_betrag) if nv_betrag is not None else '',
                            va_archiviert=archiviert, va_betrag=input_cents(vorschlag) if vorschlag is not None else '',
                            **ctx)
+
+
+@bp.post('/vertraege/<int:id>/abrechnung/neue-vorauszahlung')
+def vertrag_neue_vorauszahlung_speichern(id):
+    ctx = einzelabrechnung_kontext(id)
+    if ctx['v'] is None or konto_archiviert(lade_vertrag_konto(id)):
+        abort(409)
+    jahr = ctx['jahr']
+    standard = neue_vorauszahlung.vorschlag_cent(ctx['v'], ctx['a']['jahrestage'])
+    text = request.form.get('betrag')
+    cent = parse_cents(text) if text is not None and text.strip() else standard
+    if cent is None or cent < 0:
+        flash('Ungültiger Betrag für die neue Vorauszahlung.')
+        return redirect(url_for('main.vertrag_abrechnung', id=id, jahr=jahr))
+    db = get_db()
+    with db:
+        neue_vorauszahlung.speichere_vertrag(db, ctx['immobilie']['id'], id, jahr,
+                                             1 if request.form.get('neue_vorauszahlung') else 0, cent)
+    flash('Neue Vorauszahlung gespeichert.')
+    return redirect(url_for('main.vertrag_abrechnung', id=id, jahr=jahr))
 
 
 BEMERKUNG_MAX = 200

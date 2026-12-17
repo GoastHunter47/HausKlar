@@ -105,6 +105,8 @@ def _anschreiben(daten, stile):
     teile += [tab, Spacer(1, 4 * mm), Paragraph(_esc(daten['zahlung']), normal)]
     if daten['konto']:
         teile += [Spacer(1, 4 * mm)] + [Paragraph(_esc(f'{k}: {w}'), normal) for k, w in daten['konto']]
+    if daten.get('nv_satz'):
+        teile += [Spacer(1, 4 * mm), Paragraph(_esc(daten['nv_satz']), normal)]
     teile += [Spacer(1, 3 * mm), Paragraph(_esc(daten['belegeinsicht']), normal), Spacer(1, 5 * mm),
               Paragraph(_esc(daten['abschluss']), normal), Spacer(1, 8 * mm),
               Paragraph(_esc(daten['vermieter_name']), normal), PageBreak()]
@@ -187,7 +189,7 @@ def erzeuge(jahr, a, v, status, schluessel_namen, ergebnis_text, schaetzungen=()
         ('LINEBELOW', (0, 0), (-1, -1), 0.25, colors.grey), ('LINEABOVE', (0, -1), (-1, -1), 0.75, colors.black)]))
     teile = [NextPageTemplate('weitere')]
     if vermieter is not None:
-        teile += _anschreiben(anschreiben_daten(jahr, v, i, vermieter, heute, tabelle['summe_kosten_cent']), stile)
+        teile += _anschreiben(anschreiben_daten(jahr, v, i, vermieter, heute, tabelle['summe_kosten_cent'], nv_satz), stile)
     teile += [Paragraph(titel, stile['Title']), kopf_tabelle, Spacer(1, 6 * mm)]
     if v['positionen']:
         teile += [Paragraph(f'Abrechnungszeitraum: {format_date(v["von"])} – {format_date(v["bis"])}, '
@@ -207,8 +209,6 @@ def erzeuge(jahr, a, v, status, schluessel_namen, ergebnis_text, schaetzungen=()
         teile.append(Paragraph(f'Es fehlen Vorauszahlungen in Höhe von {format_eur(v["fehlbetrag_cent"])}.', normal))
     teile += [Spacer(1, 2 * mm),
               Paragraph(f'<b>Ergebnis: {ergebnis_text(v["saldo_cent"], ": ")}</b>', normal)]
-    if nv_satz:
-        teile += [Spacer(1, 4 * mm), Paragraph(_esc(nv_satz), normal)]
     if belege is not None:
         teile += _belegliste(belege, stile)
     doc.build(teile, canvasmaker=_seitenzaehler(fuss))

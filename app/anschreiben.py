@@ -12,7 +12,7 @@ def _absaetze(text, jahr):
     return [b.strip() for b in text.split('\n\n') if b.strip()]
 
 
-def anschreiben_daten(jahr, v, immobilie, vermieter, heute, summe_kosten_cent):
+def anschreiben_daten(jahr, v, immobilie, vermieter, heute, summe_kosten_cent, nv_satz=None):
     """Liefert die Inhalte des Anschreibens. heute: date; v: Vertragseintrag der Abrechnung."""
     vm = vermieter
     frist = vm.get('zahlungsfrist_tage') or STANDARD_FRIST
@@ -51,6 +51,6 @@ def anschreiben_daten(jahr, v, immobilie, vermieter, heute, summe_kosten_cent):
         'uebersicht': [('Ihr Anteil an den Betriebskosten', format_eur(summe_kosten_cent)),
                        ('Abzüglich geleistete Vorauszahlungen', format_eur(abzug))],
         'ergebnis_label': label, 'ergebnis_betrag': betrag, 'saldo_cent': saldo,
-        'zahlung': zahlung, 'konto': konto, 'faellig': faellig,
+        'zahlung': zahlung, 'konto': konto, 'nv_satz': nv_satz, 'faellig': faellig,
         'belegeinsicht': BELEGEINSICHT, 'abschluss': 'Mit freundlichen Grüßen', 'vermieter_name': vm['name'],
     }

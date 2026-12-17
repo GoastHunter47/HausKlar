@@ -285,6 +285,12 @@ CREATE TABLE IF NOT EXISTS nk_neue_vorauszahlung_betrag(
     vertrag_id INTEGER NOT NULL REFERENCES mietvertrag(id),
     betrag_cent INTEGER NOT NULL CHECK (betrag_cent >= 0),
     PRIMARY KEY(immobilie_id, jahr, vertrag_id)
+);
+CREATE TABLE IF NOT EXISTS nk_neue_vorauszahlung_vertrag(
+    vertrag_id INTEGER NOT NULL REFERENCES mietvertrag(id),
+    jahr INTEGER NOT NULL,
+    aktiv INTEGER NOT NULL DEFAULT 0 CHECK (aktiv IN (0, 1)),
+    PRIMARY KEY(vertrag_id, jahr)
 );''')
 
 

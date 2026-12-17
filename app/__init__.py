@@ -9,7 +9,7 @@ from .icons import icon
 from .dateien import MAX_ANFRAGE_BYTES
 from .schluessel import schluessel_aus_datei
 
-__version__ = '1.23.4'
+__version__ = '1.23.5'
 
 
 def lese_version():

@@ -5,7 +5,7 @@ import app as app_paket
 from app import create_app
 
 CSS = (Path(app_paket.__file__).parent / 'static' / 'style.css').read_text(encoding='utf-8')
-FUSS = 'HausKlar 1.23.4'
+FUSS = 'HausKlar 1.23.5'
 
 
 def regel(selektor):

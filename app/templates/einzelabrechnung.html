@@ -42,7 +42,14 @@
 <p>Gezahlte Vorauszahlungen (Ist): <strong id="summe-vorauszahlungen-ist">{% if v.get('vorauszahlung_ist_cent') is none %}–{% else %}{{ v.vorauszahlung_ist_cent | eur }}{% endif %}</strong></p>
 {% if (v.get('fehlbetrag_cent') or 0) > 0 %}<p class="hinweis" id="vorauszahlung-fehlt-hinweis">Es fehlen Vorauszahlungen in Höhe von {{ v.fehlbetrag_cent | eur }}.</p>{% endif %}
 <p>Ergebnis: <strong id="ergebnis" class="betrag">{{ ergebnis_text(v.saldo_cent, ': ') }}</strong></p>
-{% if nv_satz %}<p id="neue-vorauszahlung-satz">{{ nv_satz }}</p>{% endif %}
+<form id="neue-vorauszahlung-form" method="post" action="{{ url_for('main.vertrag_neue_vorauszahlung_speichern', id=vertrag.id, jahr=jahr) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<p><input type="checkbox" id="neue-vorauszahlung-haken" name="neue_vorauszahlung" value="1"{% if nv_aktiv %} checked{% endif %}{% if va_archiviert %} disabled{% endif %}>
+<label for="neue-vorauszahlung-haken">Neue Vorauszahlung im Anschreiben ausweisen</label></p>
+<p><label for="neue-vorauszahlung-betrag">Neue monatliche Vorauszahlung (EUR)</label>
+<input type="text" inputmode="decimal" id="neue-vorauszahlung-betrag" name="betrag" value="{{ nv_betrag }}"{% if va_archiviert %} readonly{% endif %}></p>
+{% if not va_archiviert %}<p><button id="neue-vorauszahlung-speichern" type="submit">Speichern</button></p>{% endif %}
+</form>
 {% if vorschlag is not none %}
 <section id="vorauszahlung-vorschlag">
 <h2>Neue Vorauszahlung</h2>
@@ -64,6 +71,7 @@
 <tr class="ergebnis-zeile"><th scope="row">{{ brief.ergebnis_label }}</th><td class="betrag">{{ brief.ergebnis_betrag }}</td></tr></tbody></table></div>
 <p id="anschreiben-zahlung">{{ brief.zahlung }}</p>
 {% if brief.konto %}<p>{% for k, w in brief.konto %}{{ k }}: {{ w }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>{% endif %}
+{% if brief.nv_satz %}<p id="neue-vorauszahlung-satz">{{ brief.nv_satz }}</p>{% endif %}
 <p>{{ brief.belegeinsicht }}</p>
 <p>{{ brief.abschluss }}<br>{{ brief.vermieter_name }}</p></section>
 {% elif v %}<p class="hinweis" id="vermieterdaten-fehlen">Für ein Anschreiben im PDF fehlen die Vermieterdaten.{% if aktueller_benutzer['ist_admin'] %} <a href="{{ url_for('auth.vermieter_seite') }}">Vermieterdaten erfassen</a>{% endif %}</p>{% endif %}

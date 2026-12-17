@@ -95,7 +95,7 @@ def test_seite_tabelle_summe_und_tage(client):
     assert 'class="kostenzeile" data-kostenart="grundsteuer"' in html
     assert 'id="summe-kosten-mieter">302,47 €' in html and 'id="summe-gesamt">1.000,00 €' in html
     assert 'id="abrechnungstage">Abrechnungszeitraum: 01.07.2025 – 31.12.2025, Abrechnungstage: 184 von 365' in html
-    assert '100,00' in html and '60,00' in html and 'HausKlar 1.23.4' in html
+    assert '100,00' in html and '60,00' in html and 'HausKlar 1.23.5' in html
     assert 'id="ergebnis"' in html
 
 

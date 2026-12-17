@@ -2,7 +2,7 @@ import re
 
 from tests.test_app import make_einheit, make_immobilie, post
 from tests.test_belege import neu
-from tests.test_vermieter import pdf_text
+from tests.test_vermieter import pdf_text, speichern as vermieter_speichern
 
 SATZ = 'Ihre neue monatliche Vorauszahlung beträgt ab dem 01.01.2027: '
 
@@ -18,6 +18,7 @@ def aufbau(client):
                   'nk_vorauszahlung': '50,00', 'personen': '1'})
         vids.append(int(r.headers['Location'].rsplit('/', 1)[1]))
     neu(client, iid, abrechnungsjahr='2025', datum='2025-03-01', betrag='1000,50')
+    vermieter_speichern(client)
     return iid, vids
 
 

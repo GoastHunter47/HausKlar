@@ -1,9 +1,9 @@
 FROM python:3.13-slim-bookworm@sha256:a5a7017efc5969e00ae2b91c8eb0631049a569652aa4ffc4501769049ae45c72
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-LABEL org.opencontainers.image.version="1.23.4"
+LABEL org.opencontainers.image.version="1.23.5"
 LABEL org.opencontainers.image.source="https://github.com/GoastHunter47/HausKlar"
 LABEL org.opencontainers.image.title="HausKlar"
-ENV APP_VERSION=1.23.4
+ENV APP_VERSION=1.23.5
 WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
