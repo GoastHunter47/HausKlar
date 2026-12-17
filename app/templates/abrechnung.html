@@ -41,7 +41,7 @@
 {% endif %}
 {% endif %}
 {% if nv.saetze %}<section id="neue-vorauszahlung-saetze">
-{% for v in nv.vertraege %}<p class="neue-vorauszahlung-satz" data-vertrag="{{ v.id }}"><strong>{{ v.vorname }} {{ v.nachname }}:</strong> {{ nv.saetze[v.id] }}</p>{% endfor %}
+{% for v in nv.vertraege if v.id in nv.saetze %}<p class="neue-vorauszahlung-satz" data-vertrag="{{ v.id }}"><strong>{{ v.vorname }} {{ v.nachname }}:</strong> {{ nv.saetze[v.id] }}</p>{% endfor %}
 </section>{% endif %}
 <form id="neue-vorauszahlung-form" method="post" action="{{ url_for('main.neue_vorauszahlung_speichern', id=immobilie.id) }}">
 <h2>Neue Vorauszahlung</h2>

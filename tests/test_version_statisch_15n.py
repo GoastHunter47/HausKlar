@@ -17,7 +17,7 @@ def statische_version():
 
 
 def test_version_literal_gleich_datei():
-    assert statische_version() == (APP_DIR / 'VERSION').read_text(encoding='utf-8').strip() == '1.23.3'
+    assert statische_version() == (APP_DIR / 'VERSION').read_text(encoding='utf-8').strip() == '1.23.4'
 
 
 def test_version_literal_gleich_config(tmp_path):

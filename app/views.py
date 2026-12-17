@@ -1188,7 +1188,8 @@ def abrechnung_uebersicht(id):
     betraege = neue_vorauszahlung.betrag_je_vertrag(vertraege, live.get('jahrestage'), gespeichert) if vertraege else {}
     ctx['nv'] = {'aktiv': aktiv, 'vertraege': vertraege, 'felder': {i: input_cents(c) for i, c in betraege.items()},
                  'gueltig_ab': formatting.format_date(neue_vorauszahlung.gueltig_ab(konto_heute())),
-                 'saetze': {v['id']: neue_vorauszahlung.satz(konto_heute(), betraege[v['id']]) for v in vertraege} if aktiv else {}}
+                 'saetze': {v['id']: neue_vorauszahlung.satz(konto_heute(), betraege[v['id']]) for v in vertraege
+                            if betraege[v['id']] != bisherige_vorauszahlung(v['id'])} if aktiv else {}}
     return render_template('abrechnung.html', immobilie=immobilie, jahr=jahr, **ctx)
 
 
@@ -1331,7 +1332,15 @@ def neue_vorauszahlung_satz(immobilie, jahr, a, eintrag):
     if not aktiv:
         return None
     cent = gespeichert.get(eintrag['id'], neue_vorauszahlung.vorschlag_cent(eintrag, a['jahrestage']))
+    if cent == bisherige_vorauszahlung(eintrag['id']):
+        return None
     return neue_vorauszahlung.satz(konto_heute(), cent)
+
+
+def bisherige_vorauszahlung(vertrag_id):
+    """Aktuelle monatliche Nebenkostenvorauszahlung des Vertrags (Cent)."""
+    vertrag = get_db().execute('SELECT nk_vorauszahlung_cent FROM mietvertrag WHERE id = ?', (vertrag_id,)).fetchone()
+    return aktueller_nk_betrag(vertrag, nk_aenderungen(vertrag_id).get(vertrag_id, ()))
 
 
 def vorauszahlung_vorschlag(vertrag, a, eintrag):

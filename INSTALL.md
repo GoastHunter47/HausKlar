@@ -86,7 +86,7 @@ außerhalb der VM aufbewahren. Beispielkonfigurationen sind keine echten Zugäng
 
 ## Version und Updateprüfung
 
-Dieser Export hat Version **1.23.3** (v1.23.3).
+Dieser Export hat Version **1.23.4** (v1.23.4).
 Die Version steht in VERSION, release.json und im OCI-Image-Label org.opencontainers.image.version.
 Das GitHub-Release verweist auf den bestätigten öffentlichen Export-Commit.
 

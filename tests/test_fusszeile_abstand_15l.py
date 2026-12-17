@@ -12,7 +12,7 @@ def regel(selektor):
 
 
 def test_version_1_23_2():
-    assert (BASIS / 'VERSION').read_text(encoding='utf-8').strip() == '1.23.3'
+    assert (BASIS / 'VERSION').read_text(encoding='utf-8').strip() == '1.23.4'
 
 
 def test_fusszeile_bleibt_fixiert():

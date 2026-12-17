@@ -104,7 +104,7 @@ def _anschreiben(daten, stile):
                              ('LINEBELOW', (0, 0), (-1, -2), 0.25, colors.grey)]))
     teile += [tab, Spacer(1, 4 * mm), Paragraph(_esc(daten['zahlung']), normal)]
     if daten['konto']:
-        teile += [Paragraph(_esc(f'{k}: {w}'), normal) for k, w in daten['konto']]
+        teile += [Spacer(1, 4 * mm)] + [Paragraph(_esc(f'{k}: {w}'), normal) for k, w in daten['konto']]
     teile += [Spacer(1, 3 * mm), Paragraph(_esc(daten['belegeinsicht']), normal), Spacer(1, 5 * mm),
               Paragraph(_esc(daten['abschluss']), normal), Spacer(1, 8 * mm),
               Paragraph(_esc(daten['vermieter_name']), normal), PageBreak()]
@@ -161,20 +161,26 @@ def erzeuge(jahr, a, v, status, schluessel_namen, ergebnis_text, schaetzungen=()
     kopf_tabelle = Table([[Paragraph(f'<b>{k}</b>', normal), Paragraph(_esc(w), normal)] for k, w in kopf],
                          colWidths=[44 * mm, 130 * mm])
     kopf_tabelle.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP')]))
-    mini = ParagraphStyle('KostenKlein', parent=klein, fontSize=6.5, leading=8)
+    mini = ParagraphStyle('KostenKlein', parent=klein, fontSize=6.5, leading=8, splitLongWords=0)
     mini_fett = ParagraphStyle('KostenKopf', parent=mini, fontName='Helvetica-Bold')
-    mini_rechts = ParagraphStyle('KostenRechts', parent=mini, alignment=TA_RIGHT)
-    kopf_zeile = [Paragraph(t, mini_fett) for t in ('Kostenart', 'Gesamt', 'Verteilerschlüssel', 'Gesamtwert',
-                                                    'Wert Mieter', 'Einheit', 'Kosten Mieter', 'Bemerkung')]
+    mini_rechts = ParagraphStyle('KostenRechts', parent=mini, alignment=TA_RIGHT, splitLongWords=0, wordWrap='LTR')
+    mini_fett_rechts = ParagraphStyle('KostenKopfRechts', parent=mini_fett, alignment=TA_RIGHT)
+    links = {'Kostenart', 'Bemerkung'}
+    kopf_zeile = [Paragraph(t, mini_fett if t in links else mini_fett_rechts)
+                  for t in ('Kostenart', 'Gesamt', 'Verteilerschlüssel', 'Gesamtwert',
+                            'Wert Mieter', 'Einheit', 'Kosten Mieter', 'Bemerkung')]
+    def zahl(text):
+        return Paragraph(str(text).replace(' ', '\u00a0'), mini_rechts)
+
     zeilen = [kopf_zeile]
     for z in tabelle['zeilen']:
-        zeilen.append([Paragraph(_esc(z['name']), mini), Paragraph(format_eur(z['gesamt_cent']), mini_rechts),
-                       Paragraph(_esc(z['schluessel_name']), mini), Paragraph(_esc(z['gesamtwert']), mini_rechts),
-                       Paragraph(_esc(z['wert_mieter']), mini_rechts), Paragraph(_esc(z['masseinheit']), mini),
-                       Paragraph(format_eur(z['kosten_cent']), mini_rechts), Paragraph(_esc(z['bemerkung']), mini)])
+        zeilen.append([Paragraph(_esc(z['name']), mini), zahl(format_eur(z['gesamt_cent'])),
+                       Paragraph(_esc(z['schluessel_name']), mini_rechts), zahl(_esc(z['gesamtwert'])),
+                       zahl(_esc(z['wert_mieter'])), Paragraph(_esc(z['masseinheit']), mini_rechts),
+                       zahl(format_eur(z['kosten_cent'])), Paragraph(_esc(z['bemerkung']), mini)])
     zeilen.append([Paragraph('Summe', mini_fett), Paragraph(f'<b>{format_eur(tabelle["summe_gesamt_cent"])}</b>', mini_rechts),
                    '', '', '', '', Paragraph(f'<b>{format_eur(tabelle["summe_kosten_cent"])}</b>', mini_rechts), ''])
-    tab = Table(zeilen, colWidths=[22 * mm, 20 * mm, 28 * mm, 17 * mm, 17 * mm, 15 * mm, 20 * mm, 35 * mm], repeatRows=1)
+    tab = Table(zeilen, colWidths=[30 * mm, 19 * mm, 27 * mm, 16 * mm, 16 * mm, 14 * mm, 19 * mm, 33 * mm], repeatRows=1)
     tab.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#e1e6e4')), ('VALIGN', (0, 0), (-1, -1), 'TOP'),
         ('LEFTPADDING', (0, 0), (-1, -1), 2), ('RIGHTPADDING', (0, 0), (-1, -1), 2),
@@ -195,7 +201,6 @@ def erzeuge(jahr, a, v, status, schluessel_namen, ergebnis_text, schaetzungen=()
     ist = v.get('vorauszahlung_ist_cent')
     teile += [Spacer(1, 6 * mm),
               Paragraph(f'Summe Kostenanteil: {format_eur(v["anteil_cent"])}', normal),
-              Paragraph(f'Summe Vorauszahlungen (Soll): {format_eur(v["vorauszahlung_cent"])}', normal),
               Paragraph('Gezahlte Vorauszahlungen (Ist): '
                         + ('–' if ist is None else format_eur(ist)), normal)]
     if (v.get('fehlbetrag_cent') or 0) > 0:

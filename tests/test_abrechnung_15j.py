@@ -15,7 +15,7 @@ def test_pdf_ohne_rechenweg_mit_jahressumme(client):
     speichern(client)
     _, text = pdf(client, vid)
     assert 'Rechenweg' not in text and 'Vorauszahlungen je Monat' not in text and 'Januar' not in text
-    assert 'Summe Vorauszahlungen (Soll): 300,00 €' in text
+    assert 'Vorauszahlungen (Soll)' not in text and 'Gezahlte Vorauszahlungen (Ist)' in text
 
 
 def test_abrechnungsseite_ohne_mieter(client):
